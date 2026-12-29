@@ -12,7 +12,7 @@ Cada cambio manda sólo los campos que tocó, así dos personas pueden editar la
 ## Probar
 Hace falta Postgres, Playwright y el paquete `pg`. Con una base vacía en el puerto 5544:
 
-    psql -h 127.0.0.1 -p 5544 -U postgres -f pruebas/base.sql -f supabase/tempo.sql
+    psql -h 127.0.0.1 -p 5544 -U postgres -f pruebas/base.sql -f supabase/tempo.sql -f supabase/tempo_adjuntos.sql
     node pruebas/servidor.mjs      # nunca usa el Supabase real
     node pruebas/local.mjs
     node pruebas/nube.mjs
