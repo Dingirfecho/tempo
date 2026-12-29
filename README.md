@@ -19,3 +19,10 @@ Hace falta Postgres, Playwright y el paquete `pg`. Con una base vacía en el pue
 
 ## Mudar a un Supabase propio
 Correr `supabase/tempo.sql` allá (quitando la mirada a `uku_` en `tempo_borrar_cuenta`), copiar `auth.users` y las tablas `tempo_`, y cambiar `URL_BASE` y `CLAVE` en `apps/web/nube.js`.
+
+## Voz
+
+El botón «Hablar» deja el micrófono escuchando hasta que se apaga (Web Speech API: Chrome, Edge y Safari). `apps/web/voz.js` convierte la frase en un pedido, sin tocar datos, y `app.js` lo hace. Para sumar una frase, agregala primero en `pruebas/voz.cjs`.
+
+    node pruebas/voz.cjs       # frases
+    node pruebas/hablado.mjs   # la app entera, con un micrófono simulado (necesita pruebas/servidor.mjs)

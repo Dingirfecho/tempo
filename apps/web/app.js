@@ -16,6 +16,8 @@ const varios=(c,q)=>Object.keys(c).filter(k=>k.startsWith(q)&&c[k]).map(k=>c[k])
 const peso=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toLocaleString('es-AR',{maximumFractionDigits:1})+' MB',reloj=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const PRI={alta:'Alta',media:'Media',baja:'Baja'};
 const CLAVE='tempo-v1';
+const llano=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const LOGO='<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="2" y="2" width="76" height="76" fill="none" stroke="#0A0A0A" stroke-width="2"/><path d="M2 40h76M40 2v76" stroke="#0A0A0A"/><circle cx="40" cy="40" r="18" fill="none" stroke="#FF3D00" stroke-width="2"/><circle cx="40" cy="40" r="4" fill="#FF3D00"/></svg><span>tempo<i>/</i></span>';
 
 /* ---------- datos ---------- */
 function vacio(){return{v:1,yo:'yo',personas:[{id:'yo',nombre:'Federico',color:COL[0]}],equipos:[{id:'e1',nombre:'Mi equipo',miembros:[{p:'yo',rol:'admin'}]}],tableros:[],columnas:[],carriles:[],etiquetas:[],sprints:[],tarjetas:[],eventos:[]}}
@@ -119,7 +121,7 @@ const activo=t=>S.sprints.find(s=>s.tab===t&&s.estado==='activo');
 const plan=t=>S.sprints.filter(s=>s.tab===t&&s.estado==='plan').sort((a,b)=>a.ini<b.ini?-1:1);
 const pts=l=>l.reduce((a,c)=>a+(+c.puntos||0),0);
 const gente=t=>[...(de('equipos',t.equipo)?.miembros||[]).map(m=>de('personas',m.p)).filter(Boolean),...S.personas.filter(p=>p.equipo===t.equipo&&!p.arch)];
-const pasa=c=>(!U.q||(c.titulo+' '+c.desc).toLowerCase().includes(U.q.toLowerCase()))&&(!U.per||(U.per==='-'?!c.asig.length:c.asig.includes(U.per)));
+const pasa=c=>(!U.q||llano(c.titulo+' '+c.desc).includes(llano(U.q)))&&(!U.per||(U.per==='-'?!c.asig.length:c.asig.includes(U.per)));
 const cerrada=c=>c.sprint&&de('sprints',c.sprint)?.estado==='cerrado';
 function mover(c,colN){if(c.col===colN)return;const a=de('columnas',c.col),b=de('columnas',colN);c.col=colN;if(b.hecho){c.hechoEn??=dia();c.avance=100}if(!b.hecho)c.hechoEn=null;ev(c.tab,`movió «${c.titulo}» de ${a?.nombre||'—'} a ${b.nombre}`,c.id)}
 function aSprint(c,s){if((c.sprint||null)===(s||null))return;c.sprint=s||null;ev(c.tab,`pasó «${c.titulo}» a ${s?de('sprints',s).nombre:'backlog'}`,c.id)}
@@ -140,7 +142,7 @@ const op=(v,n,s)=>`<option value="${e(v)}"${v===s?' selected':''}>${e(n)}</optio
 const VIS=t=>[['tablero','Tablero'],...(t.sprints?[['plan','Backlog y sprints'],['metricas','Métricas']]:[]),['actividad','Actividad'],['archivo','Archivo'],['ajustes','Ajustes']];
 
 function pNav(){
-  return`<nav id="nav"><div class="m">Tempo</div><button data-a="mio" ${U.vista==='mio'?'aria-current="page"':''}>Mi trabajo</button>
+  return`<nav id="nav"><div class="m marca">${LOGO}</div><button data-a="mio" ${U.vista==='mio'?'aria-current="page"':''}>Mi trabajo</button>
   ${S.equipos.map(q=>`<button class="eq" data-a="equipo" data-id="${q.id}" title="Ver el equipo"><span class="esp">${e(q.nombre)}</span><span class="ap">${pl(gente({equipo:q.id}).length,'persona')}</span></button>${S.tableros.filter(t=>t.equipo===q.id&&!t.arch).map(t=>`<button class="sub" data-a="ir" data-id="${t.id}" ${U.tab===t.id&&U.vista!=='mio'?'aria-current="page"':''}>${e(t.nombre)}</button>`).join('')}<button class="sub ap" data-a="nuevoTab" data-id="${q.id}">+ Tablero</button>`).join('')}
   <button class="eq" data-a="nuevoEq">+ Equipo</button>${S.equipos.length?'<button data-a="trello">Traer de Trello</button>':''}
   ${S.tableros.some(t=>t.arch)?'<button data-a="tabArch">Tableros archivados</button>':''}
@@ -188,7 +190,7 @@ function pAjustes(t){const L=(l,arr,n)=>`<section><div class="fila" style="margi
   ${L('columnas',cols(t.id),'Columnas')}${L('carriles',cars(t.id),'Carriles')}
   <section><div class="fila" style="margin-bottom:10px"><h2 class="esp">Etiquetas</h2><button class="b s" data-a="masEt">Agregar</button></div><div class="lis">${S.etiquetas.filter(x=>x.tab===t.id).map(x=>`<div class="reg"><input id="c-${x.id}" type="color" style="width:46px;padding:3px" data-c="color" data-l="etiquetas" data-id="${x.id}" value="${e(x.color)}" aria-label="Color"><input id="n-${x.id}" style="flex:1" data-c="nombre" data-l="etiquetas" data-id="${x.id}" value="${e(x.nombre)}" aria-label="Nombre"><button class="b s" data-a="sinEt" data-id="${x.id}">Quitar</button></div>`).join('')}</div></section></div>`}
 function pVacio(){const q=S.equipos.find(q=>miRol(q.id)!=='ver');return`<header class="cab"><div class="fila" style="padding-bottom:14px">${menu}<h1 class="esp">Mi trabajo</h1></div></header><div class="cont" id="scr"><div class="vac">${!lista&&nube?'<p>Trayendo tus tableros…</p>':!S.equipos.length?`<h2>Armá tu primer equipo</h2><p>Los tableros viven en un equipo y los ve toda su gente. Si alguien te invitó, abrí el enlace que te mandó.</p><button class="b p" data-a="nuevoEq">Crear equipo</button>`:q?`<h2>Todavía no hay tableros</h2><p>Empezá uno nuevo o traé el que tenés en Trello.</p><div class="fila"><button class="b p" data-a="nuevoTab" data-id="${q.id}">Crear tablero</button><button class="b" data-a="trello">Traer de Trello</button></div>`:'<h2>Todavía no hay tableros</h2><p>Cuando tu equipo cree uno, aparece acá.</p>'}</div></div>`}
-function pEntrar(){const c=U.alta!==false,i=leer('tempo-inv');return`<main class="ent"><form class="dc" data-f="${c?'alta':'entrar'}"><h1>Tempo</h1><p>${i?'Te invitaron a un equipo. '+(c?'Creá tu cuenta para entrar.':'Entrá para sumarte.'):'Tableros y sprints para tu equipo.'}</p>${c?'<label>Tu nombre<input id="a1" name="nombre" required maxlength="60" autocomplete="name"></label>':''}<label>Correo<input id="a2" name="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="a3" name="clave" type="password" required minlength="8" autocomplete="${c?'new-password':'current-password'}"></label><p id="a4" class="alt" role="alert"></p><button class="b p">${c?'Crear cuenta':'Entrar'}</button><button type="button" class="lk" data-a="otraForma">${c?'Ya tengo cuenta':'Crear una cuenta nueva'}</button>${c?'':'<button type="button" class="lk" data-a="olvide">Olvidé mi contraseña</button>'}<button type="button" class="lk" data-a="probar">Probar sin cuenta</button><a class="nota" href="privacidad.html">Privacidad</a></form></main>`}
+function pEntrar(){const c=U.alta!==false,i=leer('tempo-inv');return`<main class="ent"><form class="dc" data-f="${c?'alta':'entrar'}"><h1 class="marca" aria-label="Tempo">${LOGO}</h1><p>${i?'Te invitaron a un equipo. '+(c?'Creá tu cuenta para entrar.':'Entrá para sumarte.'):'Tableros y sprints para tu equipo.'}</p>${c?'<label>Tu nombre<input id="a1" name="nombre" required maxlength="60" autocomplete="name"></label>':''}<label>Correo<input id="a2" name="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="a3" name="clave" type="password" required minlength="8" autocomplete="${c?'new-password':'current-password'}"></label><p id="a4" class="alt" role="alert"></p><button class="b p">${c?'Crear cuenta':'Entrar'}</button><button type="button" class="lk" data-a="otraForma">${c?'Ya tengo cuenta':'Crear una cuenta nueva'}</button>${c?'':'<button type="button" class="lk" data-a="olvide">Olvidé mi contraseña</button>'}<button type="button" class="lk" data-a="probar">Probar sin cuenta</button><a class="nota" href="privacidad.html">Privacidad</a></form></main>`}
 function pOlvido(){return`<main class="ent"><form class="dc" data-f="olvido"><h1>Recuperar contraseña</h1><p>Te mandamos un correo con un enlace para elegir una nueva.</p><label>Correo<input id="a2" name="email" type="email" required autocomplete="email"></label><p id="a4" class="alt" role="alert"></p><button class="b p">Mandar el correo</button><button type="button" class="lk" data-a="volverEntrar">Volver</button></form></main>`}
 function pClave(){return`<main class="ent"><form class="dc" data-f="clave"><h1>Contraseña nueva</h1><p>${e(Nube.sesion.email)}</p><input type="hidden" autocomplete="username" value="${e(Nube.sesion.email)}"><label>Contraseña<input id="a3" name="clave" type="password" required minlength="8" autocomplete="new-password"></label><p id="a4" class="alt" role="alert"></p><button class="b p">Guardar</button>${nuevaClave==='cuenta'?'<button type="button" class="lk" data-a="volverEntrar">Cancelar</button>':''}</form></main>`}
 function pNombre(){return`<main class="ent"><form class="dc" data-f="perfil"><h1>¿Cómo te llamás?</h1><p>Así te va a ver tu equipo.</p><label>Tu nombre<input id="a1" name="nombre" required maxlength="60"></label><p id="a4" class="alt" role="alert"></p><button class="b p">Seguir</button></form></main>`}
@@ -197,7 +199,7 @@ function pMio(){if(!S.tableros.some(t=>!t.arch))return pVacio();const m=S.tarjet
 
 function pintar(){
   const s=$('#scr'),x=s?.scrollLeft,y=s?.scrollTop,k=s?.dataset.k,f=document.activeElement?.id,cur=document.activeElement?.selectionStart,na=$('#nav')?.classList.contains('ab');
-  if(!nube&&!prueba||nube&&(sinPerfil||nuevaClave)){const v=$$('.ent input').map(i=>[i.id,i.value]),en=document.activeElement?.id;$('#app').innerHTML=nube?nuevaClave?pClave():pNombre():olvido?pOlvido():pEntrar();$('#app').className='solo';v.forEach(([i,x])=>{const q=document.getElementById(i);if(q)q.value=x});if(en)document.getElementById(en)?.focus();return}$('#app').className='';
+  if(!nube&&!prueba||nube&&(sinPerfil||nuevaClave)){const v=$$('.ent input').map(i=>[i.id,i.value]),en=document.activeElement?.id;$('#app').innerHTML=nube?nuevaClave?pClave():pNombre():olvido?pOlvido():pEntrar();$('#app').className='solo';if(vz.on)callar();v.forEach(([i,x])=>{const q=document.getElementById(i);if(q)q.value=x});if(en)document.getElementById(en)?.focus();return}$('#app').className='';
   const t=tb();let h;
   if(U.vista==='mio'||!t)h=pMio();else{if(!VIS(t).some(v=>v[0]===U.vista))U.vista='tablero';
     h=`<header class="cab"><div class="fila">${menu}<h1 class="esp">${e(t.nombre)}</h1><button data-a="equipo" data-id="${t.equipo}" class="avs" aria-label="Ver el equipo">${gente(t).map(av).join('')}</button></div><div class="pes" role="tablist">${VIS(t).map(([v,n])=>`<button role="tab" data-a="vista" data-id="${v}" aria-selected="${U.vista===v}">${n}</button>`).join('')}</div></header>`+
@@ -210,7 +212,7 @@ function pintar(){
 
 /* ---------- diálogos ---------- */
 const dlg=$('#dlg');let alCerrar=null;
-function abrir(html,ch,fn){dlg.className=ch?'ch':'';dlg.innerHTML=html;alCerrar=fn||null;if(!dlg.open)dlg.showModal()}
+function abrir(html,ch,fn){dlg.className=ch?'ch':'';dlg.innerHTML=html;alCerrar=fn||null;if(vz.on)dlg.append(caja);if(!dlg.open)dlg.showModal()}
 const cx='<button class="ic" data-a="cerrar" type="button" aria-label="Cerrar">✕</button>';
 function forma(tit,campos,boton,ok){abrir(`<form class="dc" method="dialog"><header><h2>${e(tit)}</h2>${cx}</header>${campos}<div class="fila"><button class="b p" type="submit">${e(boton)}</button><button class="b" type="button" data-a="cerrar">Cancelar</button></div></form>`,true);$('form',dlg).onsubmit=x=>{x.preventDefault();const d=Object.fromEntries(new FormData(x.target));if(ok(d)!==false)dlg.close()}}
 let abierta=null;
@@ -247,7 +249,7 @@ async function subir(cid,blob,o){const c=de('tarjetas',cid);if(!c||!puedo(c))ret
   const i=id();subiendo++;refi(cid);try{await Nube.subir(ruta(c,i),blob);const k=de('tarjetas',cid);if(k)hacer(()=>{k['adj_'+i]={id:i,n:o.n.slice(0,200),m:blob.type,s:blob.size,p:S.yo,f:Date.now(),...(o.d!=null&&{a:true,d:o.d})};if(o.tapa&&!tapa(k)&&img({m:blob.type}))k.tapa=i;ev(k.tab,o.d!=null?`grabó un audio en «${k.titulo}»`:`adjuntó ${o.n.slice(0,120)} en «${k.titulo}»`,k.id)})}
   catch(x){avisar(o.d!=null&&x.red?'No se pudo subir el audio. Lo intento de nuevo en un rato, no cierres la página.':x.red?`No se pudo subir ${o.n}. Revisá la conexión y probá de nuevo.`:'No se pudo guardar el archivo.');if(o.d!=null&&x.red)setTimeout(()=>subir(cid,blob,o),15000)}
   finally{subiendo--;refi(cid)}}
-async function grabar(){const cid=abierta,c=de('tarjetas',cid);if(grab||!puedo(c))return;let st;
+async function grabar(){const cid=abierta,c=de('tarjetas',cid);if(grab||!puedo(c))return;if(vz.on)callar();let st;
   try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return avisar('No pude usar el micrófono. Dale permiso a esta página en el navegador.')}
   if(abierta!==cid){st.getTracks().forEach(t=>t.stop());return}
   const m=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t)),R=new MediaRecorder(st,{...(m&&{mimeType:m}),audioBitsPerSecond:48000}),ch=[],g=grab={R,ini:Date.now(),va:true};
@@ -276,6 +278,7 @@ function deTrello(j,eq){if(!j||!Array.isArray(j.lists)||!Array.isArray(j.cards))
 /* ---------- acciones ---------- */
 function archCon(l,c){c.arch=dia();S.tarjetas.forEach(k=>{if(!k.arch&&k[l==='columnas'?'col':'car']===c.id){k.arch=dia();k.archCon=c.id}});ev(c.tab,`archivó ${l==='columnas'?'la columna':'el carril'} ${c.nombre}`)}
 const X={
+ voz:()=>vz.on?callar():hablar(),vozElegir:d=>elegir(+d.i),
  deshacer,cerrar:()=>dlg.close(),menu:()=>$('#nav').classList.toggle('ab'),
  mio(){U.vista='mio';guardar();pintar()},ir(d){U.tab=d.id;U.vista='tablero';U.q=U.per='';guardar();pintar()},vista(d){U.vista=d.id;guardar();pintar()},
  plegar(d){U.cerr[d.id]=!U.cerr[d.id];guardar();pintar()},abrir:d=>ficha(d.t),
@@ -326,10 +329,64 @@ const X={
 };
 function cambiar(d,n){const c=de(d.l,d.id),a=d.l==='columnas'?cols(c.tab):cars(c.tab),o=a[a.indexOf(c)+n];if(o)hacer(()=>{[c.pos,o.pos]=[o.pos,c.pos]})}
 
+
+/* ---------- voz: escucha seguido hasta que se apaga; voz.js entiende la frase y acá se hace ---------- */
+const caja=$('#voz'),Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+const vz={on:false,rec:null,dice:false,ult:null,ops:null,mal:0};
+function cartel(o){if('es'in o)$('.es',caja).textContent=o.es;if('oi'in o)$('.oi',caja).textContent=o.oi;if('re'in o){$('.re',caja).textContent=o.re;$('.ops',caja).innerHTML=(o.ops||[]).map((x,i)=>`<button class="b" data-a="vozElegir" data-i="${i}">${i+1}. ${e(x)}</button>`).join('')+(o.des?'<button class="b" data-a="deshacer">Deshacer</button>':'')}caja.classList.toggle('oye',!!vz.rec)}
+function hablar(){vz.on=true;vz.ops=null;vz.mal=0;document.body.classList.add('voz');caja.hidden=false;if(dlg.open)dlg.append(caja);
+  cartel({oi:Rec?'El navegador pasa tu voz a texto. Tempo no guarda ese audio.':'Este navegador no reconoce la voz. Probá con Chrome o Safari, o escribí el pedido.',re:'Decime, por ejemplo: «mové la propuesta a en curso».',es:Rec?'Escuchando':'Sin micrófono'});
+  try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}oir()}
+function callar(){vz.on=false;vz.ops=null;frenar();try{speechSynthesis.cancel()}catch{}vz.dice=false;caja.hidden=true;document.body.classList.remove('voz')}
+function frenar(){const r=vz.rec;vz.rec=null;try{r?.abort()}catch{}}
+function oir(){if(!vz.on||!Rec||vz.rec||vz.dice||document.hidden||grab)return;const r=vz.rec=new Rec;r.lang='es-AR';r.continuous=true;r.interimResults=true;r.maxAlternatives=4;
+  r.onresult=x=>{if(vz.rec!==r)return;vz.mal=0;for(let i=x.resultIndex;i<x.results.length;i++){const q=x.results[i];if(q.isFinal){pedido([...q].map(a=>a.transcript));if(vz.rec!==r)return}else cartel({oi:q[0].transcript})}};
+  r.onerror=x=>{if(vz.rec!==r)return;if(/not-allowed|service-not-allowed|audio-capture|language/.test(x.error)){vz.rec=null;cartel({es:'Sin micrófono',re:x.error==='audio-capture'?'No encuentro un micrófono. También podés escribir el pedido.':'No pude usar el micrófono. Dale permiso a esta página en el navegador, o escribí el pedido.'})}else if(x.error==='network')vz.mal+=2};
+  r.onend=()=>{if(vz.rec!==r)return;vz.rec=null;if(++vz.mal>12){cartel({es:'En pausa',oi:'Dejé de escuchar porque no llegaba nada. Apagá y volvé a prender para seguir.'});return}setTimeout(oir,Math.min(3000,150*vz.mal))};
+  try{r.start();cartel({es:'Escuchando'})}catch{vz.rec=null}}
+function decir(m,o={}){cartel({re:m,...o});if(!vz.on||o.mudo||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(m+(o.ops?' '+o.ops.map((x,i)=>`${i+1}, ${x}.`).join(' '):''));u.lang='es-AR';u.rate=1.1;const v=speechSynthesis.getVoices();u.voice=v.find(x=>/es[-_]AR/.test(x.lang))||v.find(x=>/es[-_](MX|US|419)/.test(x.lang))||v.find(x=>/^es/.test(x.lang))||null;
+  if(!u.voice&&v.length)return;let k=false;const fin=()=>{if(k||vz.voz!==u)return;k=true;vz.dice=false;oir()};vz.voz=u;vz.dice=true;frenar();u.onend=u.onerror=fin;setTimeout(fin,1500+u.text.length*90);speechSynthesis.cancel();speechSynthesis.speak(u)}
+function entorno(todo){const t=tb(),T=todo||U.vista==='mio'||!t?S.tableros.filter(x=>!x.arch):[t],u=(f)=>[...new Map(T.flatMap(f).map(x=>[x.nombre,x])).values()],a=de('tarjetas',abierta)||de('tarjetas',vz.ult);
+  return{yo:S.yo,actual:a&&!a.arch?{id:a.id,nombre:a.titulo}:null,eligiendo:vz.ops?.ids.length||0,tarjetas:T.flatMap(x=>tars(x.id)).filter(c=>!cerrada(c)).map(c=>({id:c.id,nombre:c.titulo})),columnas:u(x=>cols(x.id)),carriles:u(x=>cars(x.id)),sprints:u(x=>S.sprints.filter(s=>s.tab===x.id&&s.estado!=='cerrado')),personas:u(x=>gente(x)),tableros:S.tableros.filter(x=>!x.arch)}}
+function pedido(l){if(!vz.on)return;let r=null,f=null,dicho=l[0].trim();for(const todo of[false,true]){const c=entorno(todo);for(const x of l){const q=Voz.entender(x,c);if(q&&!q.falta){r=q;dicho=x.trim();break}f??=q}if(r)break}
+  cartel({oi:'«'+dicho+'»'});r??=f;if(!r)return cartel({re:'No entendí. Decí «ayuda» para ver ejemplos.'});
+  if(r.que==='elegir')return elegir(r.i);vz.ops=null;
+  if(r.falta==='tarjeta')return decir(r.dicho?.trim()?`No encontré ninguna tarjeta que diga «${r.dicho.trim()}».`:'¿Qué tarjeta?');
+  if(r.falta)return decir('No encontré esa columna, carril o sprint.');
+  if(r.opciones){vz.ops={r,ids:r.opciones};return decir('¿Cuál de estas?',{ops:r.opciones.map(i=>de('tarjetas',i).titulo)})}
+  cumplir(r)}
+function elegir(i){const o=vz.ops;vz.ops=null;if(!o)return;if(i<0||!o.ids[i])return decir('Lo dejo como está.');cumplir({...o.r,opciones:null,tarjeta:o.ids[i]})}
+const VOZ={
+ mover(c,r){const d=r.destino,t=de('tableros',c.tab),n=llano(d.nombre||'');
+  if(d.tipo==='sprint'){const s=d.cual==='backlog'?null:d.cual==='activo'?activo(t.id):d.cual==='proximo'?plan(t.id)[0]:S.sprints.find(x=>x.tab===t.id&&x.estado!=='cerrado'&&llano(x.nombre)===n);if(s===undefined)return['No hay un sprint así en este tablero.'];if((c.sprint||null)===(s?.id||null))return[`«${c.titulo}» ya estaba en ${s?s.nombre:'el backlog'}.`];return[`Pasé «${c.titulo}» a ${s?s.nombre:'el backlog'}.`,()=>aSprint(c,s?.id||null)]}
+  const b=(d.tipo==='columna'?cols:cars)(t.id).find(x=>llano(x.nombre)===n);if(!b)return[`El tablero ${t.nombre} no tiene ${d.nombre}.`];if(c[d.tipo==='columna'?'col':'car']===b.id)return[`«${c.titulo}» ya estaba en ${b.nombre}.`];
+  return[`Moví «${c.titulo}» a ${b.nombre}.`,()=>{if(d.tipo==='columna')mover(c,b.id);else{c.car=b.id;ev(c.tab,`pasó «${c.titulo}» a ${b.nombre}`,c.id)}}]},
+ hecha(c){const h=cols(c.tab).filter(x=>x.hecho).at(-1);if(!h)return['Este tablero no tiene una columna que cuente como hecho.'];if(de('columnas',c.col).hecho)return[`«${c.titulo}» ya estaba hecha.`];return[`«${c.titulo}» quedó en ${h.nombre}.`,()=>mover(c,h.id)]},
+ avance:(c,r)=>[`«${c.titulo}» quedó en ${r.v}%.`,()=>{c.avance=r.v;ev(c.tab,`puso «${c.titulo}» en ${r.v}%`,c.id)}],
+ prioridad:(c,r)=>[`«${c.titulo}» quedó con prioridad ${r.v}.`,()=>{c.prio=r.v;ev(c.tab,`cambió la prioridad de «${c.titulo}»`,c.id)}],
+ puntos:(c,r)=>[`«${c.titulo}» vale ${pl(r.v,'punto')}.`,()=>{c.puntos=r.v;ev(c.tab,`cambió los puntos de «${c.titulo}»`,c.id)}],
+ asignar(c,r){const p=de('personas',r.p);if(!gente(de('tableros',c.tab)).includes(p))return[`${p.nombre} no está en ese equipo.`];if(c.asig.includes(p.id))return[`${p.nombre} ya estaba en «${c.titulo}».`];return[`Sumé a ${p.nombre} a «${c.titulo}».`,()=>{c.asig=[...c.asig,p.id];ev(c.tab,`sumó a ${p.nombre} a «${c.titulo}»`,c.id)}]},
+ desasignar(c,r){const p=de('personas',r.p);if(!c.asig.includes(p.id))return[`${p.nombre} no estaba en «${c.titulo}».`];return[`Saqué a ${p.nombre} de «${c.titulo}».`,()=>{c.asig=c.asig.filter(x=>x!==p.id);ev(c.tab,`sacó a ${p.nombre} de «${c.titulo}»`,c.id)}]},
+ comentar:(c,r)=>[`Comenté en «${c.titulo}»: ${r.texto}`,()=>{c.com.push({id:id(),p:S.yo,f:Date.now(),t:r.texto});ev(c.tab,`comentó en «${c.titulo}»`,c.id)}],
+ archivar:c=>[`Archivé «${c.titulo}».`,()=>{c.arch=dia();ev(c.tab,`archivó «${c.titulo}»`,c.id)}]};
+function cumplir(r){const t=tb();
+  if(r.tarjeta){const c=de('tarjetas',r.tarjeta);if(!c)return decir('Esa tarjeta ya no está.');vz.ult=c.id;if(r.que==='abrir'){ficha(c.id);return decir(`Abrí «${c.titulo}».`,{mudo:true})}
+    const[m,fn]=VOZ[r.que](c,r);if(!fn)return decir(m);if(hacer(fn)===false)return decir('En este equipo podés mirar, pero no cambiar.');if(dlg.open&&abierta)c.arch?dlg.close():refi(abierta);return decir(m,{des:true})}
+  if(r.que==='crear'){if(!t)return decir('Primero abrí un tablero.');const d=r.destino,n=llano(d?.nombre||''),A=activo(t.id),b=x=>x.find(y=>llano(y.nombre)===n),col=d?.tipo==='columna'&&b(cols(t.id))||cols(t.id)[0],sp=d?.tipo==='sprint'?d.cual==='backlog'?null:d.cual==='proximo'?plan(t.id)[0]:d.cual==='activo'?A:b(S.sprints.filter(s=>s.tab===t.id)):A&&U.alcance==='sprint'?A:null;
+    if(hacer(()=>{const c=tarjeta(S,t,{titulo:r.titulo.slice(0,300),col:col.id,car:(d?.tipo==='carril'&&b(cars(t.id))||cars(t.id)[0]).id,sprint:sp?.id||null,hechoEn:col.hecho?dia():null});c.pos=Math.max(0,...S.tarjetas.map(x=>x.pos))+1;vz.ult=c.id;ev(t.id,`creó «${c.titulo}»`,c.id)})===false)return decir('En este equipo podés mirar, pero no cambiar.');return decir(`Creé «${r.titulo}» en ${col.nombre}${sp?', '+sp.nombre:''}.`,{des:true})}
+  if(r.que==='deshacer'){if(!hist.length)return decir('No hay nada para deshacer.');deshacer();return decir('Listo, lo deshice.')}
+  if(r.que==='apagar')return callar();
+  if(r.que==='cerrar'){dlg.close();return cartel({re:'Cerrada.'})}
+  if(r.que==='tablero'){dlg.close();X.ir({id:r.id});return decir('Tablero '+de('tableros',r.id).nombre+'.',{mudo:true})}
+  if(r.que==='vista'){dlg.close();if(r.v==='mio')X.mio();else if(!t||!VIS(t).some(v=>v[0]===r.v))return decir('Este tablero no tiene esa vista.');else X.vista({id:r.v});return cartel({re:'Ahí está.'})}
+  if(r.que==='buscar'){dlg.close();if(!t)return decir('Primero abrí un tablero.');U.vista='tablero';U.q=r.v;guardar();pintar();return cartel({re:r.v?`Mostrando lo que dice «${r.v}». Para volver, decí «mostrá todo».`:'Mostrando todo.'})}
+  if(r.que==='mias'){const l=S.tarjetas.filter(c=>!c.arch&&!c.hechoEn&&c.asig.includes(S.yo)&&!cerrada(c)&&S.tableros.some(x=>x.id===c.tab&&!x.arch));dlg.close();X.mio();return decir(l.length?`Tenés ${pl(l.length,'tarjeta abierta','tarjetas abiertas')}. ${l.slice(0,5).map(c=>c.titulo).join('. ')}.`:'No tenés tarjetas abiertas.')}
+  if(r.que==='ayuda')return cartel({re:'«Mové la propuesta a en curso». «Poné la demo al 60%». «Asigná la propuesta a Ana». «Creá una tarjeta que diga llamar al contador». «Terminé la página de precios». «Pasá la propuesta al próximo sprint». «Comentá en la demo que falta el precio». «Abrí la demo». «Deshacé». «Dejá de escuchar».'})}
+
 /* ---------- eventos ---------- */
 let trag=false;
 document.addEventListener('click',x=>{if(trag){trag=false;x.preventDefault();return}const n=$('#nav');if(n?.classList.contains('ab')&&!x.target.closest('#nav,.menu')){n.classList.remove('ab');return}const b=x.target.closest('[data-a]');if(b)X[b.dataset.a](b.dataset,b);else if(x.target===dlg)dlg.close()});
-dlg.addEventListener('close',()=>{const f=alCerrar;alCerrar=null;f?.()});
+dlg.addEventListener('close',()=>{if(dlg.contains(caja))document.body.append(caja);const f=alCerrar;alCerrar=null;f?.()});
 document.addEventListener('change',x=>{const i=x.target,d=i.dataset;
   if(i.id==='f-img'){const c=abierta,l=[...i.files];i.value='';ponerImg(c,l);return}
   if(i.id==='f-arc'){const c=abierta,l=[...i.files];i.value='';l.forEach(a=>subir(c,a,{n:a.name}));return}
@@ -342,7 +399,7 @@ document.addEventListener('change',x=>{const i=x.target,d=i.dataset;
   if(d.c){const o=de(d.l,d.id),v=i.type==='checkbox'?i.checked:d.c==='wip'?Math.max(0,+i.value||0):d.c==='dur'?+i.value:i.value;if(d.c==='nombre'&&!v.trim())return pintar();
     hacer(()=>{o[d.c]=v;if(d.c==='hecho')S.tarjetas.forEach(c=>{if(c.col===o.id)c.hechoEn=v?c.hechoEn||dia():null});if(o.tab||d.l==='tableros')ev(o.tab||o.id,'cambió los ajustes de '+o.nombre)})}});
 document.addEventListener('input',x=>{if(x.target.id==='f-avance')$('#avn').textContent=x.target.value+'%';if(x.target.id==='q'){U.q=x.target.value;guardar();pintar()}});
-document.addEventListener('submit',x=>{const f=x.target.dataset.f;if(!f)return;x.preventDefault();if(['alta','entrar','perfil','olvido','clave'].includes(f))return;const i=$('input',x.target),v=i.value.trim();if(!v)return;const nom=$('#f-lt')?.value.trim();
+document.addEventListener('submit',x=>{const f=x.target.dataset.f;if(!f)return;x.preventDefault();if(f==='voz'){const i=$('input',x.target),v=i.value.trim();x.target.reset();if(v)pedido([v]);return}if(['alta','entrar','perfil','olvido','clave'].includes(f))return;const i=$('input',x.target),v=i.value.trim();if(!v)return;const nom=$('#f-lt')?.value.trim();
   if(f==='link'){let u=/^[a-z][a-z0-9+.-]*:/i.test(v)&&!/^[\w.-]+:\d/.test(v)?v:'https://'+v;try{const q=new URL(u);if(!/^https?:$/.test(q.protocol)||!/\./.test(q.hostname)&&q.hostname!=='localhost')throw 0;u=q.href}catch{return avisar('Eso no parece un link.')}const t=nom.slice(0,120);x.target.reset();return enFicha(c=>{const k=id();c['link_'+k]={id:k,u,t:t||u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'').slice(0,80),p:S.yo,f:Date.now()};ev(c.tab,`sumó el link ${c['link_'+k].t} a «${c.titulo}»`,c.id)},'f-lk')}
   x.target.reset();
   if(f==='ck')enFicha(c=>c.check.push({id:id(),t:v,h:false}),'f-ck');
@@ -377,4 +434,4 @@ const mail=/access_token=|error_code=/.test(location.hash)?new URLSearchParams(l
 (async()=>{let m='';if(mail?.get('access_token')){try{await Nube.deCorreo(mail);if(mail.get('type')==='recovery')nuevaClave='correo'}catch{m='No pude abrir el enlace. Pedí otro.'}}else if(mail){m='El enlace venció o ya se usó. Pedí otro.';olvido=!Nube.sesion}
   cargar();pintar();if(m)avisar(m);if(nube)llegar()})();
 setInterval(()=>{if(S&&nube&&!document.hidden)sincro();if(pendiente)repintar()},window.TEMPO_CADA||10000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sincro()});addEventListener('online',()=>sincro());addEventListener('hashchange',()=>{if(/^#unirse=/.test(location.hash))location.reload()})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)frenar();else{sincro();oir()}});addEventListener('online',()=>sincro());addEventListener('hashchange',()=>{if(/^#unirse=/.test(location.hash))location.reload()})}
