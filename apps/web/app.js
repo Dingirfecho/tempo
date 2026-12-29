@@ -332,10 +332,10 @@ function cambiar(d,n){const c=de(d.l,d.id),a=d.l==='columnas'?cols(c.tab):cars(c
 
 /* ---------- voz: escucha seguido hasta que se apaga; voz.js entiende la frase y acá se hace ---------- */
 const caja=$('#voz'),Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
-const vz={on:false,rec:null,dice:false,ult:null,ops:null,mal:0};
+const vz={on:false,rec:null,dice:false,ult:null,ops:null,mal:0,antes:[]};
 function cartel(o){if('es'in o)$('.es',caja).textContent=o.es;if('oi'in o)$('.oi',caja).textContent=o.oi;if('re'in o){$('.re',caja).textContent=o.re;$('.ops',caja).innerHTML=(o.ops||[]).map((x,i)=>`<button class="b" data-a="vozElegir" data-i="${i}">${i+1}. ${e(x)}</button>`).join('')+(o.des?'<button class="b" data-a="deshacer">Deshacer</button>':'')}caja.classList.toggle('oye',!!vz.rec)}
-function hablar(){vz.on=true;vz.ops=null;vz.mal=0;document.body.classList.add('voz');caja.hidden=false;if(dlg.open)dlg.append(caja);
-  cartel({oi:Rec?'El navegador pasa tu voz a texto. Tempo no guarda ese audio.':'Este navegador no reconoce la voz. Probá con Chrome o Safari, o escribí el pedido.',re:'Decime, por ejemplo: «mové la propuesta a en curso».',es:Rec?'Escuchando':'Sin micrófono'});
+function hablar(){vz.on=true;vz.sinIA=false;vz.antes=[];vz.vez=(vz.vez||0)+1;vz.ops=null;vz.mal=0;document.body.classList.add('voz');caja.hidden=false;if(dlg.open)dlg.append(caja);
+  cartel({oi:Rec?'El navegador pasa tu voz a texto'+(nube?' y Claude lo interpreta con los datos del tablero.':'. Tempo no guarda ese audio.'):'Este navegador no reconoce la voz. Probá con Chrome o Safari, o escribí el pedido.',re:'Decime, por ejemplo: «mové la propuesta a en curso».',es:Rec?'Escuchando':'Sin micrófono'});
   try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch{}oir()}
 function callar(){vz.on=false;vz.ops=null;frenar();try{speechSynthesis.cancel()}catch{}vz.dice=false;caja.hidden=true;document.body.classList.remove('voz')}
 function frenar(){const r=vz.rec;vz.rec=null;try{r?.abort()}catch{}}
@@ -348,7 +348,43 @@ function decir(m,o={}){cartel({re:m,...o});if(!vz.on||o.mudo||!window.speechSynt
   if(!u.voice&&v.length)return;let k=false;const fin=()=>{if(k||vz.voz!==u)return;k=true;vz.dice=false;oir()};vz.voz=u;vz.dice=true;frenar();u.onend=u.onerror=fin;setTimeout(fin,1500+u.text.length*90);speechSynthesis.cancel();speechSynthesis.speak(u)}
 function entorno(todo){const t=tb(),T=todo||U.vista==='mio'||!t?S.tableros.filter(x=>!x.arch):[t],u=(f)=>[...new Map(T.flatMap(f).map(x=>[x.nombre,x])).values()],a=de('tarjetas',abierta)||de('tarjetas',vz.ult);
   return{yo:S.yo,actual:a&&!a.arch?{id:a.id,nombre:a.titulo}:null,eligiendo:vz.ops?.ids.length||0,tarjetas:T.flatMap(x=>tars(x.id)).filter(c=>!cerrada(c)).map(c=>({id:c.id,nombre:c.titulo})),columnas:u(x=>cols(x.id)),carriles:u(x=>cars(x.id)),sprints:u(x=>S.sprints.filter(s=>s.tab===x.id&&s.estado!=='cerrado')),personas:u(x=>gente(x)),tableros:S.tableros.filter(x=>!x.arch)}}
-function pedido(l){if(!vz.on)return;let r=null,f=null,dicho=l[0].trim();
+/* Lo corto y claro se resuelve acá al instante. Lo demás lo interpreta Claude (supabase/functions/tempo-voz); si no está, quedan las reglas. */
+function pedido(l){if(!vz.on)return;const vez=vz.vez;vz.fila=(vz.fila||Promise.resolve()).then(()=>vz.on&&vz.vez===vez&&atender(l)).catch(x=>{console.error(x);cartel({re:'Algo falló. Probá de nuevo.'})})}
+async function atender(l){const n=l[0].trim();if(!nube||!conexion||vz.sinIA)return reglas(l);
+  if(n.split(/\s+/).length<9&&!/ y |después|,/i.test(n)){const q=Voz.entender(n,entorno(false));if(q&&!q.falta)return reglas([n])}
+  const md=vz.medio&&Date.now()-vz.medio.f<20000?vz.medio.t+' ':'',dicho=(md+n).slice(0,2000),{tablero,M}=paraClaude(dicho),vez=vz.vez;cartel({es:'Pensando',oi:'«'+dicho+'»',re:'…'});let r;
+  try{r=await Nube.voz({dicho,tablero,antes:vz.antes})}catch(x){if(!vz.on||vz.vez!==vez)return;const corte=/voz_(sin_llave|sin_permiso|limite)/.test(x.message);if(corte)vz.sinIA=true;estado();reglas(l);if(x.message==='voz_limite')cartel({oi:'Se llegó al tope de pedidos de hoy. Sigo con frases simples.'});return}
+  if(!vz.on||vz.vez!==vez)return;estado();vz.medio=null;vz.ops=null;
+  if(r.estado==='no_es_pedido')return cartel({re:''});
+  if(r.estado==='incompleto'){vz.medio={t:dicho,f:Date.now()};return cartel({re:'Te sigo escuchando.'})}
+  vz.antes=[...vz.antes,{dicho,respuesta:r.respuesta}].slice(-4);
+  if(r.estado!=='listo'||!r.acciones.length)return decir(r.respuesta||'No entendí.');
+  const h=obrar(r.acciones,M);if(h===false)return decir('En este equipo podés mirar, pero no cambiar.');
+  if(h.mal)return decir(h.bien?`Hice ${h.bien} de ${h.bien+h.mal} cosas. Fijate qué faltó.`:'No pude hacerlo.',{des:h.toco});decir(r.respuesta||'Listo.',{des:h.toco})}
+const estado=()=>cartel({es:Rec?'Escuchando':'Sin micrófono'});
+/* Claude ve códigos cortos (t1, c1…) y M los traduce de vuelta: un código que no existe no hace nada. */
+function paraClaude(dicho){const M={},cod={},k=(l,x)=>{const n=l+(Object.keys(M).filter(q=>q[0]===l).length+1);M[n]=x.id;return cod[x.id]=n},t=tb(),B=U.vista==='mio'||!t?S.tableros.filter(x=>!x.arch):[t],pal=llano(dicho).split(/\W+/).filter(x=>x.length>3),ac=de('tarjetas',abierta),ul=de('tarjetas',vz.ult);
+  const personas=[...new Map(B.flatMap(gente).map(p=>[p.id,p])).values()].slice(0,80).map(p=>({cod:k('p',p),nombre:p.nombre,...(p.id===S.yo&&{habla:true})}));
+  const tableros=B.slice(0,20).map(x=>({nombre:x.nombre,columnas:cols(x.id).map(c=>({cod:k('c',c),nombre:c.nombre,...(c.hecho&&{hecho:true})})),carriles:cars(x.id).map(c=>({cod:k('k',c),nombre:c.nombre})),sprints:S.sprints.filter(s=>s.tab===x.id&&s.estado!=='cerrado').map(s=>({cod:k('s',s),nombre:s.nombre,estado:s.estado==='activo'?'en marcha':'planificado',desde:s.ini,hasta:s.fin}))}));
+  const pes=c=>{const q=llano(c.titulo);return(c===ac||c===ul?50:0)+pal.filter(w=>q.includes(w.slice(0,5))).length*5+(c.hechoEn?0:2)},todas=B.slice(0,20).flatMap(x=>tars(x.id)).filter(c=>!cerrada(c)).map(c=>[pes(c),c]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+  const tarjetas=todas.slice(0,250).map(c=>({cod:k('t',c),titulo:c.titulo.slice(0,140),columna:cod[c.col],carril:cod[c.car],...(c.sprint&&{sprint:cod[c.sprint]}),...(c.asig.length&&{personas:c.asig.map(p=>cod[p]).filter(Boolean)}),...(+c.avance&&{avance:+c.avance}),...(c.prio!=='media'&&{prioridad:c.prio}),...(+c.puntos&&{puntos:+c.puntos}),...(c.vence&&{vence:c.vence}),...(c.hechoEn&&{hecha:c.hechoEn})}));
+  return{M,tablero:{hoy:dia()+' '+new Date().toLocaleDateString('es-AR',{weekday:'long'}),tableros,personas,tarjetas,...(todas.length>250&&{aviso:`Hay ${todas.length} tarjetas y acá van 250`}),...(ac&&{actual:cod[ac.id]}),...(ul&&{ultima:cod[ul.id]})}}}
+function obrar(L,M){const v=(l,x)=>typeof x==='string'&&x[0]===l&&M[x]||null,num=(x,a,b)=>/^\d+$/.test(x)&&+x>=a&&+x<=b?+x:null,fec=x=>/^\d{4}-\d\d-\d\d$/.test(x)&&dia(fecha(x))===x,fin=[];let bien=0,mal=0,toco=false;
+  const pon=(c,a)=>{let n=0;const t=de('tableros',c.tab),mio=(l,x)=>{const o=x&&de(l,x);return o&&o.tab===t.id&&!o.arch?o:null},co=mio('columnas',v('c',a.columna)),ca=mio('carriles',v('k',a.carril)),sp=mio('sprints',v('s',a.sprint));
+    if(sp||a.sprint==='backlog'){aSprint(c,sp?.id||null);n++}if(co){mover(c,co.id);n++}if(ca){if(c.car!==ca.id){c.car=ca.id;ev(c.tab,`pasó «${c.titulo}» a ${ca.nombre}`,c.id)}n++}return n},
+  dato={avance(c,a){const x=num(a.avance,0,100);if(x==null)return;c.avance=x;ev(c.tab,`puso «${c.titulo}» en ${x}%`,c.id);return 1},prioridad(c,a){if(!PRI[a.prioridad])return;c.prio=a.prioridad;ev(c.tab,`cambió la prioridad de «${c.titulo}»`,c.id);return 1},puntos(c,a){const x=num(a.puntos,0,99);if(x==null)return;c.puntos=x;ev(c.tab,`cambió los puntos de «${c.titulo}»`,c.id);return 1},vence(c,a){if(a.vence!=='no'&&!fec(a.vence))return;c.vence=a.vence==='no'?'':a.vence;ev(c.tab,`cambió el vencimiento de «${c.titulo}»`,c.id);return 1}},
+  quien=(c,a)=>a.personas.map(x=>v('p',x)).filter(x=>x&&gente(de('tableros',c.tab)).some(p=>p.id===x)),tx=a=>a.texto.trim();
+  const H={...dato,mover:pon,
+   crear(_,a){const t=tb()||de('tableros',de('columnas',v('c',a.columna))?.tab)||(S.tableros.filter(x=>!x.arch).length===1?S.tableros.find(x=>!x.arch):null);if(!t||!tx(a))return;const A=activo(t.id),c=tarjeta(S,t,{titulo:tx(a).slice(0,300),col:cols(t.id)[0].id,car:cars(t.id)[0].id,sprint:A&&U.alcance==='sprint'?A.id:null});c.pos=Math.max(0,...S.tarjetas.map(x=>x.pos))+1;if(cols(t.id)[0].hecho)c.hechoEn=dia();ev(t.id,`creó «${c.titulo}»`,c.id);c.asig=quien(c,a);pon(c,a);for(const k in dato)if(a[k])dato[k](c,a);vz.ult=c.id;return 1},
+   titulo(c,a){if(!tx(a))return;c.titulo=tx(a).slice(0,300);ev(c.tab,`cambió el título de «${c.titulo}»`,c.id);return 1},descripcion(c,a){c.desc=tx(a);ev(c.tab,`cambió la descripción de «${c.titulo}»`,c.id);return 1},paso(c,a){if(!tx(a))return;c.check.push({id:id(),t:tx(a),h:false});return 1},comentar(c,a){if(!tx(a))return;c.com.push({id:id(),p:S.yo,f:Date.now(),t:tx(a)});ev(c.tab,`comentó en «${c.titulo}»`,c.id);return 1},
+   asignar(c,a){const q=quien(c,a);if(!q.length)return;c.asig=[...new Set([...c.asig,...q])];ev(c.tab,`sumó a ${q.map(x=>de('personas',x).nombre).join(', ')} a «${c.titulo}»`,c.id);return 1},desasignar(c,a){const q=quien(c,a);if(!q.length)return;c.asig=c.asig.filter(x=>!q.includes(x));ev(c.tab,`sacó a ${q.map(x=>de('personas',x).nombre).join(', ')} de «${c.titulo}»`,c.id);return 1},
+   archivar(c){c.arch=dia();ev(c.tab,`archivó «${c.titulo}»`,c.id);return 1}};
+  const cambios=L.filter(a=>H[a.que]);
+  if(cambios.length&&hacer(()=>{for(const a of cambios){const c=a.que==='crear'?null:de('tarjetas',v('t',a.tarjeta));if(a.que!=='crear'&&(!c||c.arch)){mal++;continue}if(H[a.que](c,a)){bien++;toco=true;if(c)vz.ult=c.id}else mal++}})===false)return false;
+  if(toco&&dlg.open&&abierta)de('tarjetas',abierta)?.arch?dlg.close():refi(abierta);
+  for(const a of L)if(!H[a.que]){if(a.que==='abrir'&&v('t',a.tarjeta)){vz.ult=v('t',a.tarjeta);ficha(vz.ult);bien++}else if(a.que==='buscar'&&tb()){dlg.close();U.vista='tablero';U.q=a.texto;guardar();pintar();bien++}else if(a.que==='deshacer'&&hist.length&&!toco){deshacer();bien++}else mal++}
+  return{bien,mal,toco}}
+function reglas(l){let r=null,f=null,dicho=l[0].trim();
   // Una pausa al hablar corta el pedido en dos: si lo anterior quedó por la mitad, se prueba todo junto.
   const md=vz.medio&&Date.now()-vz.medio.f<15000?vz.medio:null;vz.medio=null;if(md){const j=l.map(x=>md.t+' '+x.trim());l=md.sigue?[...j,...l]:[...l,...j]}
   for(const todo of[false,true]){const c=entorno(todo);for(const x of l){const q=Voz.entender(x,c);if(q&&!q.falta){r=q;dicho=x.trim();break}f??=q}if(r)break}

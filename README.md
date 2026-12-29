@@ -12,7 +12,7 @@ Cada cambio manda sólo los campos que tocó, así dos personas pueden editar la
 ## Probar
 Hace falta Postgres, Playwright y el paquete `pg`. Con una base vacía en el puerto 5544:
 
-    psql -h 127.0.0.1 -p 5544 -U postgres -f pruebas/base.sql -f supabase/tempo.sql -f supabase/tempo_adjuntos.sql
+    psql -h 127.0.0.1 -p 5544 -U postgres -f pruebas/base.sql -f supabase/tempo.sql -f supabase/tempo_adjuntos.sql -f supabase/tempo_voz.sql
     node pruebas/servidor.mjs      # nunca usa el Supabase real
     node pruebas/local.mjs
     node pruebas/nube.mjs
@@ -26,3 +26,7 @@ El botón «Hablar» deja el micrófono escuchando hasta que se apaga (Web Speec
 
     node pruebas/voz.cjs       # frases
     node pruebas/hablado.mjs   # la app entera, con un micrófono simulado (necesita pruebas/servidor.mjs)
+
+Con cuenta, lo que no es una frase corta lo interpreta Claude: la función `supabase/functions/tempo-voz` recibe la frase y un resumen del tablero, y devuelve acciones que hace la app con los permisos de la persona. Necesita el secreto `ANTHROPIC_API_KEY` y `supabase/tempo_voz.sql` (quién puede usarla y topes de 200 pedidos por persona y 500 en total por día). Sin la llave, quedan las reglas de `voz.js`.
+
+    node pruebas/claude.mjs    # con respuestas de Claude simuladas; no gasta

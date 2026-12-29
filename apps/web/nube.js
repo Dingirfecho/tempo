@@ -4,8 +4,8 @@ const Nube=(()=>{
   const URL_BASE=window.TEMPO_URL||'https://ybjquedtwkalgtrhovml.supabase.co',CLAVE='sb_publishable_UJtiMmqutYpKaQ0w-MyezQ_RPg1yKlZ',K='tempo-sesion';
   let ses=null;try{ses=JSON.parse(localStorage.getItem(K))}catch{}
   const guardar=()=>{try{ses?localStorage.setItem(K,JSON.stringify(ses)):localStorage.removeItem(K)}catch{}};
-  async function pedir(ruta,cuerpo,tk,metodo='POST'){let r;
-    try{r=await fetch(URL_BASE+ruta,{method:metodo,...(metodo!=='GET'&&{body:JSON.stringify(cuerpo||{})}),signal:AbortSignal.timeout(20000),headers:{apikey:CLAVE,'Content-Type':'application/json',...(tk&&{Authorization:'Bearer '+tk})}})}catch{throw Object.assign(new Error('red'),{red:true})}
+  async function pedir(ruta,cuerpo,tk,metodo='POST',ms=20000){let r;
+    try{r=await fetch(URL_BASE+ruta,{method:metodo,...(metodo!=='GET'&&{body:JSON.stringify(cuerpo||{})}),signal:AbortSignal.timeout(ms),headers:{apikey:CLAVE,'Content-Type':'application/json',...(tk&&{Authorization:'Bearer '+tk})}})}catch{throw Object.assign(new Error('red'),{red:true})}
     const d=await r.json().catch(()=>null);
     if(!r.ok)throw Object.assign(new Error(d?.message||d?.msg||String(r.status)),{red:r.status>=500||r.status===429,estado:r.status,codigo:d?.error_code||d?.code});
     return d}
@@ -29,5 +29,6 @@ const Nube=(()=>{
     subir:(ruta,b)=>arch('/tempo/'+ruta,{method:'POST',body:b,headers:{'Content-Type':b.type||'application/octet-stream'}}),
     sacar:l=>arch('/tempo',{method:'DELETE',body:JSON.stringify({prefixes:l}),headers:js}),
     enlace:async ruta=>URL_BASE+'/storage/v1'+(await arch('/sign/tempo/'+ruta,{method:'POST',body:'{"expiresIn":3600}',headers:js})).signedURL,
+    voz:async d=>pedir('/functions/v1/tempo-voz',d,await token(),'POST',40000),
     rpc:async(f,a)=>pedir('/rest/v1/rpc/tempo_'+f,a,await token())}
 })();

@@ -23,6 +23,9 @@ http.createServer(async(q,r)=>{const u=new URL(q.url,'http://x'),B=q.method==='G
     if(u.pathname==='/auth/v1/recover'){const x=(await db.query('select id,email from auth.users where email=$1',[b.email])).rows[0];if(x){const s=da(x);correo=`${u.searchParams.get('redirect_to')}#access_token=${s.access_token}&expires_in=3600&refresh_token=${s.refresh_token}&token_type=bearer&type=recovery`}return fin(200,{})}
     if(u.pathname==='/auth/v1/user'){const x=await quien();if(!x)return fin(401,{});await db.query('update auth.users set clave=$1 where id=$2',[b.password,x.id]);return fin(200,x)}
     if(u.pathname==='/auth/v1/logout')return fin(204);
+    if(u.pathname==='/ia'){global.ia=b;return fin(200,global.pedidoIA||null)}
+    if(u.pathname==='/functions/v1/tempo-voz'){const c=await db.connect();try{await c.query('begin');await c.query('set local role authenticated');await c.query("select set_config('request.uid',$1,true)",[ses.get((q.headers.authorization||'').replace('Bearer ',''))||'']);await c.query('select public.tempo_voz_turno()');await c.query('commit')}catch(e){await c.query('rollback');return fin(403,{message:e.message})}finally{c.release()}global.pedidoIA=b;return global.ia?.error?fin(global.ia.error,{message:'voz_no_pude'}):fin(200,global.ia)}
+    if(u.pathname==='/dueno'){await db.query('insert into public.tempo_voz_dueno select id from auth.users where email=$1',[b.email]);return fin(200)}
     const f=/^\/rest\/v1\/rpc\/(tempo_[a-z_]+)$/.exec(u.pathname)?.[1];if(!f)return fin(404,{});
     const uid=ses.get((q.headers.authorization||'').replace('Bearer ','')),c=await db.connect(),k=Object.keys(b);
     try{await c.query('begin');await c.query(`set local role ${uid?'authenticated':'anon'}`);await c.query("select set_config('request.uid',$1,true)",[uid||'']);
