@@ -1,0 +1,328 @@
+'use strict';{
+/* ---------- utilidades ---------- */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const id=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
+const dia=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fecha=s=>{const[a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d,12)};
+const mas=(s,n)=>{const d=fecha(s);d.setDate(d.getDate()+n);return dia(d)};
+const dif=(a,b)=>Math.round((fecha(b)-fecha(a))/864e5);
+const corta=s=>fecha(s).toLocaleDateString('es-AR',{day:'numeric',month:'short'});
+const pl=(n,a,b=a+'s')=>n+' '+(n===1?a:b);
+const COL=['#8DA2FF','#FF9A76','#7FD1A3','#F2C14E','#D9A5F0','#79CBE0','#F28FAD','#C9C2AE'];
+const PRI={alta:'Alta',media:'Media',baja:'Baja'};
+const CLAVE='tempo-v1';
+
+/* ---------- datos ---------- */
+function vacio(){return{v:1,yo:'yo',personas:[{id:'yo',nombre:'Federico',color:COL[0]}],equipos:[{id:'e1',nombre:'Mi equipo',miembros:[{p:'yo',rol:'admin'}]}],tableros:[],columnas:[],carriles:[],etiquetas:[],sprints:[],tarjetas:[],eventos:[]}}
+function crearTablero(S,{nombre,equipo,sprints,cols,cars,ets}){
+  const t={id:id(),nombre,equipo,sprints,dur:14,num:0,arch:null};S.tableros.push(t);
+  (cols||(sprints?['Por hacer','En curso','En revisión','Hecho']:['Ideas','Por hacer','En curso','Hecho'])).forEach((n,i,a)=>S.columnas.push({id:id(),tab:t.id,nombre:n,pos:i+1,wip:0,hecho:i===a.length-1,arch:null}));
+  (cars||['General']).forEach((n,i)=>S.carriles.push({id:id(),tab:t.id,nombre:n,pos:i+1,arch:null}));
+  (ets||['Cliente','Error','Mejora']).forEach((n,i)=>S.etiquetas.push({id:id(),tab:t.id,nombre:n,color:COL[(i*3+1)%8]}));
+  return t}
+function tarjeta(S,t,o){t.num++;const c={id:id(),tab:t.id,num:t.num,col:null,car:null,pos:t.num,titulo:'',desc:'',asig:[],etiq:[],prio:'media',puntos:0,vence:'',sprint:null,check:[],com:[],hechoEn:null,arch:null,archCon:null,...o};S.tarjetas.push(c);return c}
+function ejemplo(){
+  const S=vacio(),h=dia();S.ejemplo=true;
+  S.personas.push({id:'ana',nombre:'Ana',color:COL[1]},{id:'bru',nombre:'Bruno',color:COL[2]},{id:'car',nombre:'Carla',color:COL[3]});
+  S.equipos=[{id:'e1',nombre:'AI-Q',miembros:[{p:'yo',rol:'admin'},{p:'ana',rol:'miembro'},{p:'bru',rol:'miembro'}]},{id:'e2',nombre:'Apps',miembros:[{p:'yo',rol:'admin'},{p:'car',rol:'miembro'}]}];
+  const t=crearTablero(S,{nombre:'Entregas a clientes',equipo:'e1',sprints:true,cars:['Automatizaciones','Webs y demos','Interno']});
+  const C=S.columnas.filter(x=>x.tab===t.id),L=S.carriles.filter(x=>x.tab===t.id),E=S.etiquetas.filter(x=>x.tab===t.id);C[1].wip=4;C[2].wip=2;
+  const sp=(nombre,meta,ini,cap,estado,resumen)=>{const s={id:id(),tab:t.id,nombre,meta,ini,fin:mas(ini,13),cap,estado,resumen:resumen||null};S.sprints.push(s);return s};
+  sp('Sprint 1','Primer cliente andando',mas(h,-36),20,'cerrado',{comp:21,hecho:14,bien:'Las demos cortas funcionan',mejor:'Cortar tareas más chicas'});
+  sp('Sprint 2','Cobros y tablero del cliente',mas(h,-22),20,'cerrado',{comp:20,hecho:18,bien:'',mejor:''});
+  const A=sp('Sprint 3','Que el bot de turnos quede en manos del cliente',mas(h,-8),24,'activo'),P=sp('Sprint 4','Retenciones en modo autoservicio',mas(h,6),24,'plan');
+  [['Conectar el bot de turnos con el calendario',3,0,'yo',5,'alta',A,-6],['Diseñar los mensajes del bot',3,0,'ana',3,'media',A,-4],['Probar 20 conversaciones reales',2,0,'ana',3,'alta',A],['Avisos por falta de respuesta',1,0,'bru',5,'media',A],['Página de precios',3,1,'bru',2,'media',A,-2],['Demo en vivo para la reunión del jueves',1,1,'yo',3,'alta',A],['Pasar formularios a la base',0,1,'bru',2,'baja',A],['Armar propuesta tipo para clientes nuevos',0,2,'yo',1,'media',A],
+   ['Alta de usuarios sin ayuda',0,0,'yo',8,'alta',P],['Exportar a Excel',0,0,'bru',3,'media',P],['Página de ayuda',0,1,'ana',2,'baja',P],
+   ['Panel con consumo por cliente',0,0,'',5,'media',null],['Versión en inglés de las demos',0,1,'',3,'baja',null],['Ordenar contraseñas del equipo',0,2,'',1,'media',null]]
+  .forEach(([titulo,c,l,a,puntos,prio,s,hd])=>tarjeta(S,t,{titulo,col:C[c].id,car:L[l].id,asig:a?[a]:[],puntos,prio,sprint:s?s.id:null,hechoEn:hd?mas(h,hd):null,etiq:l<2?[E[l?2:0].id]:[]}));
+  const x=S.tarjetas[5];x.vence=mas(h,2);x.desc='Mostrar el flujo completo en menos de cinco minutos.';x.check=[{id:id(),t:'Datos de prueba',h:true},{id:id(),t:'Guion de la demo',h:false},{id:id(),t:'Ensayo',h:false}];x.com=[{id:id(),p:'ana',f:Date.now()-72e5,t:'Tengo los datos de prueba listos.'}];
+  const k=crearTablero(S,{nombre:'Mis apps',equipo:'e2',sprints:false,cars:['iPhone','Android']});
+  const KC=S.columnas.filter(q=>q.tab===k.id),KL=S.carriles.filter(q=>q.tab===k.id);
+  [['Grabar el video para la revisión',1,0,'yo'],['Capturas en seis idiomas',2,0,'car'],['Subir versión nueva',1,1,'yo'],['Ficha de la tienda',3,1,'car'],['Widget para la pantalla de inicio',0,0,'']].forEach(([titulo,c,l,a])=>tarjeta(S,k,{titulo,col:KC[c].id,car:KL[l].id,asig:a?[a]:[],hechoEn:c===3?h:null}));
+  S.eventos.push({id:id(),f:Date.now()-72e5,p:'ana',tab:t.id,tar:x.id,txt:'comentó en «'+x.titulo+'»'},{id:id(),f:Date.now()-2e8,p:'bru',tab:t.id,tar:S.tarjetas[4].id,txt:'movió «Página de precios» de En revisión a Hecho'});
+  return S}
+const leer=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const poner=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const TIPOS=['personas','tableros','columnas','carriles','etiquetas','sprints','tarjetas'];
+let S,U,nube=false,prueba=false,revs={},cola=[],conexion=true,hist=[],falla=false,nuevosEv=[];
+function cargar(){
+  nube=!!Nube.sesion;prueba=!nube&&!!leer('tempo-prueba');hist=[];cola=[];revs={};
+  if(nube){const g=leer('tempo-nube');if(g?.yo===Nube.sesion.id){S=g.S;revs=g.revs;cola=g.cola}else S={v:1,yo:Nube.sesion.id,...Object.fromEntries([...TIPOS,'equipos','eventos'].map(t=>[t,[]]))}}
+  else{S=leer(CLAVE);if(S?.v!==1)S=ejemplo()}
+  U={tab:null,vista:'tablero',q:'',per:'',carril:'propios',alcance:'sprint',cerr:{},...leer(CLAVE+(nube?'-ui-nube':'-ui'))};ubicar()}
+function ubicar(){if(U.tab&&!S.tableros.some(t=>t.id===U.tab&&!t.arch))U.tab=null;if(!U.tab&&U.vista!=='mio')U.tab=S.tableros.find(t=>!t.arch)?.id||null;if(!U.tab)U.vista='mio'}
+function guardar(){const ok=nube?poner('tempo-nube',{yo:S.yo,S,revs,cola}):poner(CLAVE,S);poner(CLAVE+(nube?'-ui-nube':'-ui'),U);if(!ok&&!falla&&!nube){falla=true;setTimeout(()=>avisar('Este navegador no deja guardar. Los cambios se pierden al cerrar.'),50)}}
+
+/* Cada cambio se guarda como la lista de campos que tocó: sirve para deshacer y para mandar a la nube sin pisar a los demás. */
+const foto=()=>Object.fromEntries(TIPOS.map(t=>[t,new Map(S[t].filter(o=>t!=='personas'||o.equipo).map(o=>[o.id,JSON.stringify(o)]))]));
+const eqDe=(t,o)=>t==='personas'||t==='tableros'?o.equipo:S.tableros.find(x=>x.id===o.tab)?.equipo;
+function dif2(a,b){const r=[];for(const tipo of TIPOS){
+  for(const[i,j]of b[tipo]){const v=a[tipo].get(i);if(v===j)continue;const n=JSON.parse(j);if(!v){r.push({tipo,id:i,eq:eqDe(tipo,n),datos:n,borrado:false});continue}const o=JSON.parse(v),d={};for(const k in n)if(JSON.stringify(n[k])!==JSON.stringify(o[k]))d[k]=n[k];r.push({tipo,id:i,eq:eqDe(tipo,n),datos:d})}
+  for(const[i,j]of a[tipo])if(!b[tipo].has(i))r.push({tipo,id:i,eq:eqDe(tipo,JSON.parse(j)),datos:{},borrado:true})}return r}
+function aplicar(l){for(const c of l){const L=S[c.tipo],k=L.findIndex(o=>o.id===c.id);if(c.borrado){if(k>=0)L.splice(k,1)}else if(k>=0)Object.assign(L[k],c.datos);else if(c.datos.id)L.push({...c.datos})}}
+const inversa=(a,b)=>dif2(b,a).map(c=>{if(c.borrado==null)delete c.datos.com;return c});
+const miRol=q=>de('equipos',q)?.miembros.find(m=>m.p===S.yo)?.rol;
+function hacer(fn,msj){const a=foto();nuevosEv=[];let b;
+  try{fn();b=foto()}catch(x){aplicar(dif2(foto(),a));nuevosEv=[];throw x}
+  const ida=dif2(a,b);
+  if(nube&&ida.some(c=>miRol(c.eq)==='ver')){aplicar(dif2(b,a));S.eventos=S.eventos.filter(x=>!nuevosEv.includes(x));ubicar();pintar();avisar('En este equipo podés mirar, pero no cambiar.');return false}
+  hist.push(inversa(a,b));if(hist.length>40)hist.shift();encolar(ida);guardar();pintar();if(msj)avisar(msj,true)}
+function deshacer(){const h=hist.pop();if(!h)return;if(h.todo)S=JSON.parse(h.todo);else{const a=foto();nuevosEv=[];aplicar(h);const t=h.find(c=>S.tarjetas.some(k=>k.id===c.id)),k=t&&de('tarjetas',t.id);if(k)ev(k.tab,`deshizo un cambio en «${k.titulo}»`,k.id);encolar(dif2(a,foto()))}
+  ubicar();guardar();if(dlg.open)dlg.close();pintar();avisar('Deshecho')}
+let rel;function avisar(m,des){clearTimeout(rel);$('#aviso').innerHTML=`<div><span>${e(m)}</span>${des?'<button data-a="deshacer">Deshacer</button>':''}</div>`;rel=setTimeout(()=>$('#aviso').innerHTML='',6000)}
+function ev(tab,txt,tar){const x={id:id(),f:Date.now(),p:S.yo,tab,tar:tar||null,txt:txt.slice(0,590)};S.eventos.push(x);nuevosEv.push(x);if(S.eventos.length>3000)S.eventos.splice(0,500)}
+
+/* ---------- nube: manda la cola y trae lo nuevo cada 10 segundos ---------- */
+function encolar(l){if(!nube)return;const por={};l.forEach(c=>{if(c.eq)(por[c.eq]??={f:[],e:[]}).f.push({id:c.id,tipo:c.tipo,datos:c.datos,...(c.borrado!=null&&{borrado:c.borrado})})});
+  nuevosEv.forEach(x=>{const q=de('tableros',x.tab)?.equipo;if(q)(por[q]??={f:[],e:[]}).e.push({id:x.id,tab:x.tab,tar:x.tar,txt:x.txt})});nuevosEv=[];
+  for(const q in por){const{f,e}=por[q];for(let i=0;i===0||i<f.length;i+=300)cola.push({n:id(),eq:q,f:f.slice(i,i+300),e:i?[]:e})}
+  sincro()}
+let andando=null,otra=false;
+function sincro(){if(!nube)return Promise.resolve();if(andando){otra=true;return andando}
+  const yo=S.yo;andando=(async()=>{do{otra=false;await vuelta(yo)}while(otra&&nube&&S.yo===yo&&conexion)})().finally(()=>andando=null);return andando}
+async function vuelta(yo){let nuevo=false;const antes=conexion;
+  try{
+    while(cola.length){const c=cola[0];try{await Nube.rpc('guardar',{p_equipo:c.eq,p_filas:c.f,p_eventos:c.e})}catch(x){if(x.red||x.estado===401||!Nube.sesion)throw x;delete revs[c.eq];avisar('Un cambio no se pudo guardar. Vuelvo a traer el equipo.')}
+      if(!nube||S.yo!==yo)return;cola=cola.filter(k=>k!==c);guardar()}
+    const desde={...revs},d=await Nube.rpc('traer',{p_desde:desde});if(!nube||S.yo!==yo)return;
+    conexion=true;nuevo=unir(d,desde);sinPerfil=!d.perfil;
+  }catch(x){if(!nube||S.yo!==yo)return;if(!Nube.sesion||x.estado===401){Nube.olvidar();cargar();pintar();avisar('Tu sesión venció. Volvé a entrar.');return}conexion=false}
+  lista=true;guardar();if(nuevo||antes!==conexion)repintar()}
+let sinPerfil=false,lista=false,pendiente=false;
+function unir(d,desde){let n=false;const ids=new Set(d.equipos.map(q=>q.id));
+  const sacar=q=>{const tt=new Set(S.tableros.filter(t=>t.equipo===q).map(t=>t.id));TIPOS.forEach(t=>S[t]=S[t].filter(o=>t==='personas'||t==='tableros'?o.equipo!==q:!tt.has(o.tab)));S.eventos=S.eventos.filter(x=>!tt.has(x.tab))};
+  S.equipos.filter(q=>!ids.has(q.id)).forEach(q=>{sacar(q.id);delete revs[q.id];cola=cola.filter(c=>c.eq!==q.id);n=true});
+  d.equipos.forEach(q=>{if(!q.miembros)return;n=true;if(!desde[q.id])sacar(q.id);q.miembros.forEach(m=>{const p={id:m.p,nombre:m.nombre,color:m.color},k=S.personas.findIndex(x=>x.id===m.p);k<0?S.personas.push(p):S.personas[k]=p})});
+  S.equipos=d.equipos.map(q=>({id:q.id,nombre:q.nombre,miembros:q.miembros?q.miembros.map(m=>({p:m.p,rol:m.rol})):de('equipos',q.id).miembros}));
+  aplicar(d.filas);const v=new Map(S.eventos.map(x=>[x.id,x]));d.eventos.forEach(({equipo,...x})=>v.set(x.id,x));if(d.eventos.length)S.eventos=[...v.values()].sort((a,b)=>a.f-b.f).slice(-3000);
+  cola.forEach(c=>aplicar(c.f));d.equipos.forEach(q=>revs[q.id]=q.rev);if(n)ubicar();return n}
+function repintar(){const f=document.activeElement;if(D||(f?.dataset?.c&&f.closest('main'))){pendiente=true;return}pendiente=false;pintar();
+  if(dlg.open&&abierta&&!/INPUT|TEXTAREA|SELECT/.test(f?.tagName))de('tarjetas',abierta)?ficha(abierta):dlg.close()}
+const ERR={invitacion_vencida:'Esa invitación venció o ya no vale. Pedí otra.',falta_admin:'Tiene que quedar alguien que administre el equipo.',sin_permiso:'No tenés permiso para eso.',invalid_credentials:'El correo o la contraseña no coinciden.',user_already_exists:'Ya hay una cuenta con ese correo. Probá entrar.',email_exists:'Ya hay una cuenta con ese correo. Probá entrar.',weak_password:'La contraseña es muy fácil. Usá al menos 8 caracteres.',email_address_invalid:'Revisá el correo.',validation_failed:'Revisá el correo.'};
+const claro=x=>x.red?'No hay conexión. Probá de nuevo.':ERR[x.message]||ERR[x.codigo]||'No se pudo. Probá de nuevo.';
+async function remoto(f,a,despues){try{const r=await Nube.rpc(f,a);await andando;await sincro();despues?.(r)}catch(x){avisar(claro(x));pintar()}}
+async function llegar(){await sincro();if(!nube||sinPerfil||!conexion)return;const c=leer('tempo-inv');if(c){poner('tempo-inv',null);await remoto('unirse',{p_codigo:c},q=>{U.vista='mio';const t=S.tableros.find(t=>t.equipo===q&&!t.arch);if(t){U.tab=t.id;U.vista='tablero'}guardar();pintar();avisar('Ya estás en el equipo '+de('equipos',q).nombre)})}}
+
+/* ---------- consultas ---------- */
+const de=(l,x)=>S[l].find(o=>o.id===x),tb=()=>S.tableros.find(t=>t.id===U.tab&&!t.arch);
+const xpos=(a,b)=>a.pos-b.pos;
+const cols=t=>S.columnas.filter(c=>c.tab===t&&!c.arch).sort(xpos),cars=t=>S.carriles.filter(c=>c.tab===t&&!c.arch).sort(xpos);
+const tars=t=>S.tarjetas.filter(c=>c.tab===t&&!c.arch).sort(xpos);
+const activo=t=>S.sprints.find(s=>s.tab===t&&s.estado==='activo');
+const plan=t=>S.sprints.filter(s=>s.tab===t&&s.estado==='plan').sort((a,b)=>a.ini<b.ini?-1:1);
+const pts=l=>l.reduce((a,c)=>a+(+c.puntos||0),0);
+const gente=t=>[...(de('equipos',t.equipo)?.miembros||[]).map(m=>de('personas',m.p)).filter(Boolean),...S.personas.filter(p=>p.equipo===t.equipo&&!p.arch)];
+const pasa=c=>(!U.q||(c.titulo+' '+c.desc).toLowerCase().includes(U.q.toLowerCase()))&&(!U.per||(U.per==='-'?!c.asig.length:c.asig.includes(U.per)));
+const cerrada=c=>c.sprint&&de('sprints',c.sprint)?.estado==='cerrado';
+function mover(c,colN){if(c.col===colN)return;const a=de('columnas',c.col),b=de('columnas',colN);c.col=colN;if(b.hecho&&!c.hechoEn)c.hechoEn=dia();if(!b.hecho)c.hechoEn=null;ev(c.tab,`movió «${c.titulo}» de ${a?.nombre||'—'} a ${b.nombre}`,c.id)}
+function aSprint(c,s){if((c.sprint||null)===(s||null))return;c.sprint=s||null;ev(c.tab,`pasó «${c.titulo}» a ${s?de('sprints',s).nombre:'backlog'}`,c.id)}
+function filas(t){
+  if(U.carril==='persona')return[...gente(t).map(p=>({id:p.id,nombre:p.nombre,es:c=>c.asig[0]===p.id,pone:c=>{if(c.asig[0]!==p.id)c.asig=[p.id,...c.asig.slice(1).filter(x=>x!==p.id)]}})),{id:'-',nombre:'Sin asignar',es:c=>!c.asig.length||!gente(t).some(p=>p.id===c.asig[0]),pone:c=>c.asig=[]}];
+  if(U.carril==='prioridad')return Object.entries(PRI).map(([k,n])=>({id:k,nombre:'Prioridad '+n.toLowerCase(),es:c=>c.prio===k,pone:c=>c.prio=k}));
+  return cars(t.id).map(l=>({id:l.id,nombre:l.nombre,es:c=>c.car===l.id,pone:c=>c.car=l.id}))}
+
+/* ---------- piezas ---------- */
+const av=p=>p?`<span class="av" style="background:${e(p.color)}" title="${e(p.nombre)}">${e(p.nombre.trim().split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase())}</span>`:'';
+function tj(c,mini){const h=c.check.filter(x=>x.h).length,v=c.vence&&!c.hechoEn;
+  return`<button class="t" data-a="abrir" data-t="${c.id}"><b>${e(c.titulo)}</b><span class="met">${mini?`<span>${e(mini)}</span>`:''}${c.etiq.map(x=>{const t=de('etiquetas',x);return t?`<span class="et" style="background:${e(t.color)}">${e(t.nombre)}</span>`:''}).join('')}${c.prio==='alta'?'<span class="alt">Alta</span>':''}${v?`<span class="${c.vence<dia()?'ven':''}">${c.vence<dia()?'Venció':'Vence'} ${corta(c.vence)}</span>`:''}${c.check.length?`<span>Lista ${h}/${c.check.length}</span>`:''}${c.com.length?`<span>${pl(c.com.length,'comentario')}</span>`:''}${+c.puntos?`<span class="pt" title="Puntos">${+c.puntos}</span>`:''}<span class="avs">${c.asig.map(x=>av(de('personas',x))).join('')}</span></span></button>`}
+const op=(v,n,s)=>`<option value="${e(v)}"${v===s?' selected':''}>${e(n)}</option>`;
+const VIS=t=>[['tablero','Tablero'],...(t.sprints?[['plan','Backlog y sprints'],['metricas','Métricas']]:[]),['actividad','Actividad'],['archivo','Archivo'],['ajustes','Ajustes']];
+
+function pNav(){
+  return`<nav id="nav"><div class="m">Tempo</div><button data-a="mio" ${U.vista==='mio'?'aria-current="page"':''}>Mi trabajo</button>
+  ${S.equipos.map(q=>`<button class="eq" data-a="equipo" data-id="${q.id}" title="Ver el equipo"><span class="esp">${e(q.nombre)}</span><span class="ap">${pl(gente({equipo:q.id}).length,'persona')}</span></button>${S.tableros.filter(t=>t.equipo===q.id&&!t.arch).map(t=>`<button class="sub" data-a="ir" data-id="${t.id}" ${U.tab===t.id&&U.vista!=='mio'?'aria-current="page"':''}>${e(t.nombre)}</button>`).join('')}<button class="sub ap" data-a="nuevoTab" data-id="${q.id}">+ Tablero</button>`).join('')}
+  <button class="eq" data-a="nuevoEq">+ Equipo</button>${S.equipos.length?'<button data-a="trello">Traer de Trello</button>':''}
+  ${S.tableros.some(t=>t.arch)?'<button data-a="tabArch">Tableros archivados</button>':''}
+  <div class="pie">${nube?`${conexion?'':'Sin conexión. Lo que cambies se manda al volver. '}<button data-a="cuenta">Mi cuenta</button>`:`${S.ejemplo?'Los datos son de ejemplo. ':''}Se guarda sólo en este navegador.<button data-a="cero">${S.ejemplo?'Empezar de cero':'Volver al ejemplo'}</button><button data-a="aEntrar">Entrar o crear cuenta</button>`}</div></nav>`}
+const menu='<button class="ic menu" data-a="menu" aria-label="Abrir menú">☰</button>';
+
+function pTablero(t){
+  const A=t.sprints&&activo(t.id),solo=t.sprints&&U.alcance==='sprint';
+  const base=tars(t.id).filter(c=>solo?A&&c.sprint===A.id:!cerrada(c)),lis=base.filter(pasa),C=cols(t.id),F=filas(t);
+  const barra=`<div class="bar"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar" value="${e(U.q)}"><select id="per" aria-label="Persona">${op('','Todas las personas',U.per)}${gente(t).map(p=>op(p.id,p.nombre,U.per)).join('')}${op('-','Sin asignar',U.per)}</select><select id="carril" aria-label="Carriles">${op('propios','Carriles propios',U.carril)}${op('persona','Carriles por persona',U.carril)}${op('prioridad','Carriles por prioridad',U.carril)}</select>${t.sprints?`<select id="alcance" aria-label="Qué mostrar">${op('sprint','Sprint activo',U.alcance)}${op('todo','Todo lo abierto',U.alcance)}</select>`:''}</div>`;
+  if(solo&&!A)return barra+`<div class="vac"><h2>No hay un sprint en marcha</h2><p>Elegí qué entra en el próximo y arrancalo. También podés ver todo lo abierto con el filtro de arriba.</p><button class="b p" data-a="vista" data-id="plan">Planificar el sprint</button></div>`;
+  let cab='';if(A){const h=pts(base.filter(c=>c.hechoEn)),tt=pts(base),r=dif(dia(),A.fin);if(solo)cab=`<div class="sp"><div><strong>${e(A.nombre)}</strong> ${e(A.meta)}<div class="nota">${corta(A.ini)} al ${corta(A.fin)}, ${r<0?'terminó hace '+pl(-r,'día'):r===0?'termina hoy':(r===1?'queda ':'quedan ')+pl(r,'día')}. ${h} de ${tt} puntos hechos.</div></div><div class="fila"><button class="b s" data-a="editSp" data-id="${A.id}">Ajustar</button><button class="b s" data-a="cerrarSp" data-id="${A.id}">Cerrar sprint</button></div><div class="pr"><i style="width:${tt?h/tt*100:0}%"></i></div></div>`}
+  return barra+cab+`<div class="tab" id="scr"><div class="gri" style="min-width:${C.length*266}px;grid-template-columns:repeat(${C.length},minmax(0,1fr))">
+  ${C.map(c=>{const n=base.filter(x=>x.col===c.id).length,p=c.wip&&n>c.wip;return`<div class="col ${p?'pas':''}"><span class="esp">${e(c.nombre)}</span><span class="n">${c.wip?`${n} de ${c.wip}${p?', pasada':''}`:n}</span></div>`}).join('')}
+  ${F.map(f=>{const m=lis.filter(f.es),k=U.carril+f.id,x=U.cerr[k];return`${F.length>1?`<div class="car"><button data-a="plegar" data-id="${e(k)}" aria-expanded="${!x}">${x?'▸':'▾'} ${e(f.nombre)} <span class="n">${m.length}</span></button></div>`:'<div class="car"></div>'}${x?'':C.map(c=>`<div class="cel" data-col="${c.id}" data-fila="${e(f.id)}">${m.filter(q=>q.col===c.id).map(q=>tj(q)).join('')}<button class="add" data-a="nueva" data-col="${c.id}" data-fila="${e(f.id)}" aria-label="Agregar tarjeta en ${e(c.nombre)}, ${e(f.nombre)}">+ Tarjeta</button></div>`).join('')}`}).join('')}</div></div>`}
+
+function pPlan(t){
+  const T=tars(t.id),A=activo(t.id),bl=(s)=>{const l=T.filter(c=>s?c.sprint===s.id:!c.sprint&&!c.hechoEn),p=pts(l);
+    return`<section class="lis"><header><div class="esp"><h2>${s?e(s.nombre):'Backlog'} ${s?`<span class="est ${s.estado==='activo'?'a':''}">${s.estado==='activo'?'En marcha':'Planificado'}</span>`:''}</h2><div class="nota">${s?`${corta(s.ini)} al ${corta(s.fin)}${s.meta?'. '+e(s.meta):''}`:'Lo que todavía no entró en ningún sprint, en orden de importancia.'}</div></div>
+    <div class="${s&&s.cap&&p>s.cap?'alt':'nota'}">${s?.cap?`${p} de ${s.cap} puntos${p>s.cap?', pasado':''}`:pl(p,'punto')}</div>
+    ${s?`<button class="b s" data-a="editSp" data-id="${s.id}">Ajustar</button>${s.estado==='activo'?`<button class="b s" data-a="cerrarSp" data-id="${s.id}">Cerrar</button>`:A?'':`<button class="b s p" data-a="arrancar" data-id="${s.id}">Arrancar</button>`}`:''}</header>
+    <div class="cel" data-sprint="${s?s.id:''}">${l.map(c=>tj(c,de('columnas',c.col)?.nombre)).join('')}<button class="add" data-a="nueva" data-sprint="${s?s.id:''}">+ Tarjeta</button></div></section>`};
+  return`<div class="cont" id="scr"><div class="fila" style="margin-bottom:14px"><p class="nota esp">Arrastrá tarjetas entre el backlog y los sprints.</p><button class="b p" data-a="nuevoSp">Nuevo sprint</button></div>${A?bl(A):''}${plan(t.id).map(bl).join('')}${bl(null)}</div>`}
+
+function quema(t,s){const T=tars(t.id).filter(c=>c.sprint===s.id),tot=pts(T),n=Math.max(1,dif(s.ini,s.fin)+1),hoy=dia(),r=[];for(let i=0;i<n;i++){const d=mas(s.ini,i);if(d>hoy)break;r.push([d,tot-pts(T.filter(c=>c.hechoEn&&c.hechoEn<=d))])}return{tot,n,r}}
+function pMetricas(t){
+  const A=activo(t.id),Z=S.sprints.filter(s=>s.tab===t.id&&s.estado==='cerrado').sort((a,b)=>a.fin<b.fin?-1:1).slice(-6),mx=Math.max(1,...Z.flatMap(s=>[s.resumen.comp,s.resumen.hecho])),vel=Z.slice(-3),pv=vel.length?Math.round(vel.reduce((a,s)=>a+s.resumen.hecho,0)/vel.length):0;
+  let a='';if(A){const q=quema(t,A),fal=q.r.length?q.r.at(-1)[1]:q.tot,T=tars(t.id).filter(c=>c.sprint===A.id);
+    a=`<section><div class="num"><div><strong>${fal}</strong>puntos por hacer</div><div><strong>${Math.max(0,dif(dia(),A.fin))}</strong>días por delante</div>${pv?`<div><strong>${pv}</strong>puntos por sprint en promedio</div>`:''}</div>
+    <h2>Trabajo pendiente de ${e(A.nombre)}</h2><p class="nota" style="margin:4px 0 10px">La línea llena es lo que falta. La punteada es el ritmo parejo para llegar. Usa los puntos que tiene hoy el sprint.</p><div class="gra"><svg id="bd" role="img" aria-label="Puntos pendientes por día"></svg><details><summary>Ver los números</summary><table><tr><th>Día<th>Puntos pendientes</tr>${q.r.map(([d,v])=>`<tr><td>${corta(d)}<td>${v}</tr>`).join('')}</table></details></div></section>
+    <section><h2 style="margin-bottom:10px">Carga por persona</h2><div class="gra vel">${[...gente(t),null].map(p=>{const l=T.filter(c=>p?c.asig[0]===p.id:!c.asig.length),x=pts(l),h=pts(l.filter(c=>c.hechoEn));return !p&&!l.length?'':`<span>${p?e(p.nombre):'Sin asignar'}</span><span class="z"><i class="c" style="width:${q.tot?x/q.tot*100:0}%"></i><i class="h" style="width:${q.tot?h/q.tot*100:0}%"></i></span><span>${h} de ${x}</span>`}).join('')}</div></section>`}
+  return`<div class="cont" id="scr">${a}<section><h2>Velocidad</h2><p class="nota" style="margin:4px 0 10px">Puntos hechos (lleno) sobre puntos comprometidos (contorno) en cada sprint cerrado.</p>${Z.length?`<div class="gra vel">${Z.map(s=>`<span>${e(s.nombre)}</span><span class="z"><i class="c" style="width:${s.resumen.comp/mx*100}%"></i><i class="h" style="width:${s.resumen.hecho/mx*100}%"></i></span><span>${s.resumen.hecho} de ${s.resumen.comp}</span>`).join('')}</div>`:'<p>Aparece cuando cierres el primer sprint.</p>'}</section>
+  ${Z.some(s=>s.resumen.bien||s.resumen.mejor)?`<section><h2 style="margin-bottom:10px">Retrospectivas</h2><div class="lis">${Z.filter(s=>s.resumen.bien||s.resumen.mejor).reverse().map(s=>`<div class="reg"><div><strong>${e(s.nombre)}</strong>${s.resumen.bien?`<div>Funcionó: ${e(s.resumen.bien)}</div>`:''}${s.resumen.mejor?`<div>A mejorar: ${e(s.resumen.mejor)}</div>`:''}</div></div>`).join('')}</div></section>`:''}</div>`}
+function dibBD(){const g=$('#bd'),t=tb(),A=t&&activo(t.id);if(!g||!A)return;const w=g.clientWidth,h=230,q=quema(t,A),mx=Math.max(1,q.tot),X=i=>34+i*(w-50)/q.n,Y=v=>12+(1-v/mx)*(h-42);g.setAttribute('height',h);g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  const P=[[0,q.tot],...q.r.map(([,v],i)=>[i+1,v])],u=P.at(-1);
+  g.innerHTML=[0,.5,1].map(f=>`<line x1="34" x2="${w-16}" y1="${Y(mx*f)}" y2="${Y(mx*f)}" stroke="var(--sua)"/><text x="28" y="${Y(mx*f)+4}" text-anchor="end">${Math.round(mx*f)}</text>`).join('')+`<line x1="${X(0)}" y1="${Y(q.tot)}" x2="${X(q.n)}" y2="${Y(0)}" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 5"/><polyline fill="none" stroke="var(--azul)" stroke-width="2.5" points="${P.map(([i,v])=>X(i)+','+Y(v)).join(' ')}"/><circle cx="${X(u[0])}" cy="${Y(u[1])}" r="5" fill="var(--azul)" stroke="var(--pan)" stroke-width="2"/><text x="34" y="${h-6}">${corta(A.ini)}</text><text x="${w-16}" y="${h-6}" text-anchor="end">${corta(A.fin)}</text>`+q.r.map(([d,v],i)=>`<circle cx="${X(i+1)}" cy="${Y(v)}" r="14" fill="transparent"><title>${corta(d)}: ${v} puntos pendientes</title></circle>`).join('')}
+
+const cuando=f=>new Date(f).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const evs=(l)=>l.length?`<div class="lis">${l.map(x=>{const p=de('personas',x.p);return`<div class="reg">${av(p)}<span class="esp">${e(p?.nombre||'Alguien')} ${e(x.txt)}</span><span class="nota">${cuando(x.f)}</span></div>`}).join('')}</div>`:'<p class="nota">Todavía no hay movimientos.</p>';
+function pArchivo(t){const r=(tipo,l,n)=>l.length?`<section><h2 style="margin-bottom:10px">${n}</h2><div class="lis">${l.map(c=>`<div class="reg"><span class="esp">${e(c.titulo||c.nombre)}</span><span class="nota">Archivado el ${corta(c.arch)}</span><button class="b s" data-a="restaurar" data-l="${tipo}" data-id="${c.id}">Restaurar</button></div>`).join('')}</div></section>`:'';
+  const h=x=>S[x].filter(c=>c.tab===t.id&&c.arch),z=r('tarjetas',h('tarjetas').filter(c=>!c.archCon),'Tarjetas')+r('columnas',h('columnas'),'Columnas')+r('carriles',h('carriles'),'Carriles');
+  return`<div class="cont" id="scr">${z||'<div class="vac"><h2>El archivo está vacío</h2><p>Nada se borra: lo que archives aparece acá y se puede restaurar.</p></div>'}</div>`}
+function pAjustes(t){const L=(l,arr,n)=>`<section><div class="fila" style="margin-bottom:10px"><h2 class="esp">${n}</h2><button class="b s" data-a="masFila" data-l="${l}">Agregar</button></div><div class="lis">${arr.map((c,i)=>`<div class="reg"><button class="ic" data-a="subir" data-l="${l}" data-id="${c.id}" aria-label="Subir ${e(c.nombre)}" ${i?'':'disabled style="opacity:.25"'}>↑</button><button class="ic" data-a="bajar" data-l="${l}" data-id="${c.id}" aria-label="Bajar ${e(c.nombre)}" ${i<arr.length-1?'':'disabled style="opacity:.25"'}>↓</button><input id="n-${c.id}" style="flex:1 1 150px;width:auto" data-c="nombre" data-l="${l}" data-id="${c.id}" value="${e(c.nombre)}" aria-label="Nombre">${l==='columnas'?`<label class="fila" style="font-weight:400">Límite <input id="w-${c.id}" type="number" min="0" max="99" style="width:70px;margin:0" data-c="wip" data-l="columnas" data-id="${c.id}" value="${c.wip||''}" placeholder="sin"></label><label class="fila" style="font-weight:400"><input id="h-${c.id}" type="checkbox" style="margin:0" data-c="hecho" data-l="columnas" data-id="${c.id}" ${c.hecho?'checked':''}> Cuenta como hecho</label>`:''}<button class="b s" data-a="archivar" data-l="${l}" data-id="${c.id}">Archivar</button></div>`).join('')}</div></section>`;
+  return`<div class="cont" id="scr"><section><h2 style="margin-bottom:10px">Tablero</h2><div class="par"><label>Nombre<input id="tn" data-c="nombre" data-l="tableros" data-id="${t.id}" value="${e(t.nombre)}"></label>${nube?"":`<label>Equipo<select id="te" data-c="equipo" data-l="tableros" data-id="${t.id}">${S.equipos.map(q=>op(q.id,q.nombre,t.equipo)).join('')}</select></label>`}</div><div class="fila" style="margin-top:12px;gap:20px"><label class="ck"><input id="ts" type="checkbox" style="margin:0" data-c="sprints" data-l="tableros" data-id="${t.id}" ${t.sprints?'checked':''}> Trabajar con sprints</label>${t.sprints?`<label class="fila">Duración habitual <select id="td" style="width:auto;margin:0" data-c="dur" data-l="tableros" data-id="${t.id}">${[7,14,21,28].map(d=>op(String(d),d===7?'1 semana':d/7+' semanas',String(t.dur))).join('')}</select></label>`:''}<button class="b s" data-a="archTab" data-id="${t.id}">Archivar tablero</button></div></section>
+  ${L('columnas',cols(t.id),'Columnas')}${L('carriles',cars(t.id),'Carriles')}
+  <section><div class="fila" style="margin-bottom:10px"><h2 class="esp">Etiquetas</h2><button class="b s" data-a="masEt">Agregar</button></div><div class="lis">${S.etiquetas.filter(x=>x.tab===t.id).map(x=>`<div class="reg"><input id="c-${x.id}" type="color" style="width:46px;padding:3px" data-c="color" data-l="etiquetas" data-id="${x.id}" value="${e(x.color)}" aria-label="Color"><input id="n-${x.id}" style="flex:1" data-c="nombre" data-l="etiquetas" data-id="${x.id}" value="${e(x.nombre)}" aria-label="Nombre"><button class="b s" data-a="sinEt" data-id="${x.id}">Quitar</button></div>`).join('')}</div></section></div>`}
+function pVacio(){const q=S.equipos.find(q=>miRol(q.id)!=='ver');return`<header class="cab"><div class="fila" style="padding-bottom:14px">${menu}<h1 class="esp">Mi trabajo</h1></div></header><div class="cont" id="scr"><div class="vac">${!lista&&nube?'<p>Trayendo tus tableros…</p>':!S.equipos.length?`<h2>Armá tu primer equipo</h2><p>Los tableros viven en un equipo y los ve toda su gente. Si alguien te invitó, abrí el enlace que te mandó.</p><button class="b p" data-a="nuevoEq">Crear equipo</button>`:q?`<h2>Todavía no hay tableros</h2><p>Empezá uno nuevo o traé el que tenés en Trello.</p><div class="fila"><button class="b p" data-a="nuevoTab" data-id="${q.id}">Crear tablero</button><button class="b" data-a="trello">Traer de Trello</button></div>`:'<h2>Todavía no hay tableros</h2><p>Cuando tu equipo cree uno, aparece acá.</p>'}</div></div>`}
+function pEntrar(){const c=U.alta!==false,i=leer('tempo-inv');return`<main class="ent"><form class="dc" data-f="${c?'alta':'entrar'}"><h1>Tempo</h1><p>${i?'Te invitaron a un equipo. '+(c?'Creá tu cuenta para entrar.':'Entrá para sumarte.'):'Tableros y sprints para tu equipo.'}</p>${c?'<label>Tu nombre<input id="a1" name="nombre" required maxlength="60" autocomplete="name"></label>':''}<label>Correo<input id="a2" name="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="a3" name="clave" type="password" required minlength="8" autocomplete="${c?'new-password':'current-password'}"></label><p id="a4" class="alt" role="alert"></p><button class="b p">${c?'Crear cuenta':'Entrar'}</button><button type="button" class="lk" data-a="otraForma">${c?'Ya tengo cuenta':'Crear una cuenta nueva'}</button><button type="button" class="lk" data-a="probar">Probar sin cuenta</button><a class="nota" href="privacidad.html">Privacidad</a></form></main>`}
+function pNombre(){return`<main class="ent"><form class="dc" data-f="perfil"><h1>¿Cómo te llamás?</h1><p>Así te va a ver tu equipo.</p><label>Tu nombre<input id="a1" name="nombre" required maxlength="60"></label><p id="a4" class="alt" role="alert"></p><button class="b p">Seguir</button></form></main>`}
+function pMio(){if(!S.tableros.some(t=>!t.arch))return pVacio();const m=S.tarjetas.filter(c=>!c.arch&&!c.hechoEn&&c.asig.includes(S.yo)&&!cerrada(c)&&S.tableros.some(t=>t.id===c.tab&&!t.arch)),h=dia(),s=mas(h,7),ac=c=>c.sprint&&de('sprints',c.sprint).estado==='activo',g=[['Vencidas',c=>c.vence&&c.vence<h],['Para esta semana',c=>c.vence&&c.vence>=h&&c.vence<=s],['En el sprint activo',ac],['Lo demás',()=>true]],v=new Set;
+  return`<header class="cab"><div class="fila" style="padding-bottom:14px">${menu}<h1 class="esp">Mi trabajo</h1></div></header><div class="cont" id="scr"><p style="margin-bottom:16px">${pl(m.length,'tarjeta abierta','tarjetas abiertas')} a tu nombre en todos los equipos.</p>${g.map(([n,f])=>{const l=m.filter(c=>!v.has(c.id)&&f(c));l.forEach(c=>v.add(c.id));return l.length?`<section class="lis"><header><h2>${n}</h2></header><div class="cel" data-no>${l.map(c=>tj(c,de('tableros',c.tab).nombre+', '+(de('columnas',c.col)?.nombre||''))).join('')}</div></section>`:''}).join('')}</div>`}
+
+function pintar(){
+  const s=$('#scr'),x=s?.scrollLeft,y=s?.scrollTop,k=s?.dataset.k,f=document.activeElement?.id,cur=document.activeElement?.selectionStart,na=$('#nav')?.classList.contains('ab');
+  if(!nube&&!prueba||nube&&sinPerfil){const v=$$('.ent input').map(i=>[i.id,i.value]),en=document.activeElement?.id;$('#app').innerHTML=nube?pNombre():pEntrar();$('#app').className='solo';v.forEach(([i,x])=>{const q=document.getElementById(i);if(q)q.value=x});if(en)document.getElementById(en)?.focus();return}$('#app').className='';
+  const t=tb();let h;
+  if(U.vista==='mio'||!t)h=pMio();else{if(!VIS(t).some(v=>v[0]===U.vista))U.vista='tablero';
+    h=`<header class="cab"><div class="fila">${menu}<h1 class="esp">${e(t.nombre)}</h1><button data-a="equipo" data-id="${t.equipo}" class="avs" aria-label="Ver el equipo">${gente(t).map(av).join('')}</button></div><div class="pes" role="tablist">${VIS(t).map(([v,n])=>`<button role="tab" data-a="vista" data-id="${v}" aria-selected="${U.vista===v}">${n}</button>`).join('')}</div></header>`+
+    ({tablero:pTablero,plan:pPlan,metricas:pMetricas,archivo:pArchivo,ajustes:pAjustes,actividad:t=>`<div class="cont" id="scr"><section>${evs(S.eventos.filter(x=>x.tab===t.id).sort((a,b)=>b.f-a.f).slice(0,150))}</section></div>`})[U.vista](t)}
+  $('#app').innerHTML=pNav()+`<main>${h}</main>`;
+  const n=$('#scr'),kk=U.tab+U.vista;if(n){n.dataset.k=kk;if(k===kk){n.scrollLeft=x;n.scrollTop=y}}
+  if(na&&pintar.menu)$('#nav').classList.add('ab');pintar.menu=false;
+  if(f&&!dlg.open){const q=document.getElementById(f);if(q){q.focus({preventScroll:true});try{q.setSelectionRange(cur,cur)}catch{}}}
+  dibBD()}
+
+/* ---------- diálogos ---------- */
+const dlg=$('#dlg');let alCerrar=null;
+function abrir(html,ch,fn){dlg.className=ch?'ch':'';dlg.innerHTML=html;alCerrar=fn||null;if(!dlg.open)dlg.showModal()}
+const cx='<button class="ic" data-a="cerrar" type="button" aria-label="Cerrar">✕</button>';
+function forma(tit,campos,boton,ok){abrir(`<form class="dc" method="dialog"><header><h2>${e(tit)}</h2>${cx}</header>${campos}<div class="fila"><button class="b p" type="submit">${e(boton)}</button><button class="b" type="button" data-a="cerrar">Cancelar</button></div></form>`,true);$('form',dlg).onsubmit=x=>{x.preventDefault();const d=Object.fromEntries(new FormData(x.target));if(ok(d)!==false)dlg.close()}}
+let abierta=null;
+function ficha(cid){const c=de('tarjetas',cid);if(!c)return;abierta=cid;const t=de('tableros',c.tab),y=dlg.open?dlg.scrollTop:0,ct=(n,v)=>`data-tc="${n}" id="f-${n}"`;
+  const E=S.etiquetas.filter(x=>x.tab===t.id),sp=S.sprints.filter(s=>s.tab===t.id&&(s.estado!=='cerrado'||s.id===c.sprint));
+  abrir(`<div class="dc"><header><textarea class="tit" rows="1" ${ct('titulo')} aria-label="Título">${e(c.titulo)}</textarea>${cx.replace("<button","<button autofocus")}</header>
+  <div class="dos"><div><label>Descripción<textarea ${ct('desc')}>${e(c.desc)}</textarea></label>
+  <div><h3>Lista de pasos</h3>${c.check.map(k=>`<div class="fila"><label class="ck esp ${k.h?'h':''}"><input type="checkbox" style="margin:0" data-ck="${k.id}" ${k.h?'checked':''}><span>${e(k.t)}</span></label><button class="ic" data-a="sinCk" data-id="${k.id}" aria-label="Quitar paso">✕</button></div>`).join('')}<form data-f="ck"><input id="f-ck" placeholder="Agregar un paso y Enter" aria-label="Agregar un paso"></form></div>
+  <div><h3>Comentarios</h3>${c.com.map(m=>{const p=de('personas',m.p);return`<div class="reg" style="padding-inline:0;align-items:flex-start">${av(p)}<div class="esp"><strong>${e(p?.nombre)}</strong> <span class="nota">${cuando(m.f)}</span><div style="overflow-wrap:anywhere">${e(m.t)}</div></div></div>`}).join('')}<form data-f="com"><input id="f-com" placeholder="Escribir un comentario y Enter" aria-label="Escribir un comentario"></form></div>
+  <details><summary>Historial de la tarjeta</summary><div style="margin-top:8px">${evs(S.eventos.filter(x=>x.tar===c.id).sort((a,b)=>b.f-a.f))}</div></details></div>
+  <div><div><h3 style="margin-bottom:6px">Responsables</h3><div class="chi">${gente(t).map(p=>`<button data-a="asig" data-id="${p.id}" aria-pressed="${c.asig.includes(p.id)}">${av(p)}${e(p.nombre)}</button>`).join('')}</div></div>
+  <label>Columna<select ${ct('col')}>${cols(t.id).map(x=>op(x.id,x.nombre,c.col)).join('')}</select></label><label>Carril<select ${ct('car')}>${cars(t.id).map(x=>op(x.id,x.nombre,c.car)).join('')}</select></label>
+  ${t.sprints?`<label>Sprint<select ${ct('sprint')}>${op('','Backlog',c.sprint||'')}${sp.map(x=>op(x.id,x.nombre,c.sprint)).join('')}</select></label>`:''}
+  <div class="par"><label>Puntos<select ${ct('puntos')}>${[...new Set([0,1,2,3,5,8,13,21,+c.puntos||0])].sort((a,b)=>a-b).map(n=>op(String(n),n?String(n):'Sin estimar',String(+c.puntos||0))).join('')}</select></label><label>Prioridad<select ${ct('prio')}>${Object.entries(PRI).map(([k,n])=>op(k,n,c.prio)).join('')}</select></label></div>
+  <label>Vence<input type="date" ${ct('vence')} value="${e(c.vence)}"></label>
+  <div><h3 style="margin-bottom:6px">Etiquetas</h3><div class="chi">${E.map(x=>`<button data-a="etiq" data-id="${x.id}" aria-pressed="${c.etiq.includes(x.id)}"><i style="background:${e(x.color)}"></i>${e(x.nombre)}</button>`).join('')||'<span class="nota">Se crean en Ajustes.</span>'}</div></div>
+  <button class="b" data-a="archTar">Archivar tarjeta</button></div></div></div>`,false,()=>{abierta=null});dlg.scrollTop=y}
+const enFicha=(fn,foco)=>{const c=de('tarjetas',abierta);hacer(()=>fn(c));ficha(c.id);if(foco)$('#'+foco)?.focus()};
+function campo(n,v){const c=de('tarjetas',abierta);if(!c)return;if(n==='titulo'&&!v.trim()){ficha(c.id);return}
+  hacer(()=>{if(n==='col')mover(c,v);else if(n==='sprint')aSprint(c,v);else{c[n]=n==='puntos'?+v:n==='titulo'?v.trim():v;const q={titulo:'el título',desc:'la descripción',puntos:'los puntos',prio:'la prioridad',vence:'el vencimiento',car:'el carril'}[n];ev(c.tab,`cambió ${q} de «${c.titulo}»`,c.id)}})}
+const camSp=(s)=>`<label>Nombre<input id="s1" name="nombre" required value="${e(s.nombre)}"></label><label>Objetivo<textarea id="s2" name="meta" style="min-height:60px">${e(s.meta)}</textarea></label><div class="par"><label>Empieza<input id="s3" name="ini" type="date" required value="${s.ini}"></label><label>Termina<input id="s4" name="fin" type="date" required value="${s.fin}"></label></div><label>Capacidad del equipo, en puntos<input id="s5" name="cap" type="number" min="0" value="${s.cap||''}"></label><p id="s6" class="alt" role="alert"></p>`;
+const okSp=d=>d.fin<d.ini?($('#s6').textContent='El sprint tiene que terminar después de empezar.',false):true;
+
+/* ---------- Trello ---------- */
+function deTrello(j,eq){if(!j||!Array.isArray(j.lists)||!Array.isArray(j.cards))throw 0;const ls=j.lists.slice().sort(xpos);
+  const t=crearTablero(S,{nombre:String(j.name||'Tablero de Trello'),equipo:eq,sprints:false,cols:[],cars:['General'],ets:[]}),car=cars(t.id)[0],mc={},me={},mp={};
+  ls.forEach((l,i)=>{const c={id:id(),tab:t.id,nombre:String(l.name),pos:i+1,wip:0,hecho:false,arch:l.closed?dia():null};mc[l.id]=c;S.columnas.push(c)});
+  if(!cols(t.id).length)S.columnas.push({id:id(),tab:t.id,nombre:'Por hacer',pos:0,wip:0,hecho:false,arch:null});
+  const fin=cols(t.id).filter(c=>/^(hech|done|list[oa]s?$|terminad|complet|finaliz|entregad)/i.test(c.nombre.trim()));fin.forEach(c=>c.hecho=true);
+  const ce={green:2,yellow:3,orange:1,red:6,purple:4,blue:0,sky:5,pink:6,lime:2,black:7};
+  (j.labels||[]).forEach(l=>{const x={id:id(),tab:t.id,nombre:String(l.name||l.color||'Etiqueta'),color:COL[ce[String(l.color).split('_')[0]]??7]};me[l.id]=x.id;S.etiquetas.push(x)});
+  (j.members||[]).forEach(m=>{const n=String(m.fullName||m.username||'Persona').slice(0,60);let p=gente(t).find(x=>x.nombre.toLowerCase()===n.toLowerCase());if(!p){p={id:id(),nombre:n,color:COL[S.personas.length%8],equipo:eq};S.personas.push(p)}mp[m.id]=p.id});
+  const mt={};j.cards.slice().sort(xpos).forEach(k=>{const c=mc[k.idList]||cols(t.id)[0],due=k.due&&!isNaN(new Date(k.due))?dia(new Date(k.due)):'',f=k.dateLastActivity&&!isNaN(new Date(k.dateLastActivity))?dia(new Date(k.dateLastActivity)):dia();
+    mt[k.id]=tarjeta(S,t,{titulo:String(k.name||'Sin título'),desc:String(k.desc||''),col:c.id,car:car.id,vence:due,asig:(k.idMembers||[]).map(x=>mp[x]).filter(Boolean),etiq:(k.idLabels||[]).map(x=>me[x]).filter(Boolean),hechoEn:c.hecho?f:null,arch:k.closed||c.arch?dia():null,archCon:c.arch&&!k.closed?c.id:null})});
+  (j.checklists||[]).forEach(k=>mt[k.idCard]?.check.push(...(k.checkItems||[]).map(i=>({id:id(),t:String(i.name),h:i.state==='complete'}))));
+  (j.actions||[]).filter(a=>a.type==='commentCard').reverse().forEach(a=>mt[a.data?.card?.id]?.com.push({id:id(),p:mp[a.idMemberCreator]||S.yo,f:+new Date(a.date)||Date.now(),t:String(a.data.text||'')}));
+  ev(t.id,'trajo el tablero desde Trello');U.tab=t.id;U.vista='tablero';U.q=U.per='';return Object.keys(mt).length}
+
+/* ---------- acciones ---------- */
+function archCon(l,c){c.arch=dia();S.tarjetas.forEach(k=>{if(!k.arch&&k[l==='columnas'?'col':'car']===c.id){k.arch=dia();k.archCon=c.id}});ev(c.tab,`archivó ${l==='columnas'?'la columna':'el carril'} ${c.nombre}`)}
+const X={
+ deshacer,cerrar:()=>dlg.close(),menu:()=>$('#nav').classList.toggle('ab'),
+ mio(){U.vista='mio';guardar();pintar()},ir(d){U.tab=d.id;U.vista='tablero';U.q=U.per='';guardar();pintar()},vista(d){U.vista=d.id;guardar();pintar()},
+ plegar(d){U.cerr[d.id]=!U.cerr[d.id];guardar();pintar()},abrir:d=>ficha(d.t),
+ cero(){forma(S.ejemplo?'Empezar de cero':'Volver al ejemplo','<p>Se reemplaza lo que hay en este navegador. Lo podés deshacer enseguida.</p>',S.ejemplo?'Empezar de cero':'Volver al ejemplo',()=>{const n=S.ejemplo?vacio():ejemplo();hist.push({todo:JSON.stringify(S)});S=n;U.tab=S.tableros[0]?.id||null;U.vista=U.tab?'tablero':'mio';guardar();pintar();avisar('Listo',true)})},
+ nueva(d){const t=tb();forma('Nueva tarjeta','<label>Título<input id="k1" name="titulo" required autofocus autocomplete="off"></label>'+(t.sprints?'<label>Puntos<input id="k2" name="puntos" type="number" min="0" max="99"></label>':''),'Crear',v=>{if(!v.titulo.trim())return false;hacer(()=>{const col=d.col||cols(t.id)[0].id,A=activo(t.id),c=tarjeta(S,t,{titulo:v.titulo.trim(),puntos:+v.puntos||0,col,car:cars(t.id)[0].id,sprint:'sprint'in d?d.sprint||null:A&&U.alcance==='sprint'?A.id:null,hechoEn:de('columnas',col).hecho?dia():null});c.pos=Math.max(0,...S.tarjetas.map(x=>x.pos))+1;if(d.fila)filas(t).find(f=>f.id===d.fila)?.pone(c);ev(t.id,`creó «${c.titulo}»`,c.id)},'Tarjeta creada')})},
+ asig:d=>enFicha(c=>{const s=c.asig.includes(d.id);c.asig=s?c.asig.filter(x=>x!==d.id):[...c.asig,d.id];ev(c.tab,`${s?'sacó':'sumó'} a ${de('personas',d.id).nombre} ${s?'de':'a'} «${c.titulo}»`,c.id)}),
+ etiq:d=>enFicha(c=>{c.etiq=c.etiq.includes(d.id)?c.etiq.filter(x=>x!==d.id):[...c.etiq,d.id]}),
+ sinCk:d=>enFicha(c=>{c.check=c.check.filter(k=>k.id!==d.id)}),
+ archTar(){const c=de('tarjetas',abierta);dlg.close();hacer(()=>{c.arch=dia();ev(c.tab,`archivó «${c.titulo}»`,c.id)},'Tarjeta archivada')},
+ restaurar(d){const c=de(d.l,d.id);if(d.l==='tarjetas'){const k=de('columnas',c.col),r=de('carriles',c.car);hacer(()=>{c.arch=c.archCon=null;if(k?.arch)c.col=cols(c.tab)[0].id;if(r?.arch)c.car=cars(c.tab)[0].id;if(!de('columnas',c.col).hecho)c.hechoEn=null;ev(c.tab,`restauró «${c.titulo}»`,c.id)},'Restaurada')}else hacer(()=>{c.arch=null;S.tarjetas.forEach(k=>{if(k.archCon===c.id){k.arch=k.archCon=null;if(de('columnas',k.col).arch)k.col=cols(k.tab)[0].id;if(de('carriles',k.car).arch)k.car=cars(k.tab)[0].id}});ev(c.tab,`restauró ${c.nombre}`)},'Restaurado con sus tarjetas')},
+ archivar(d){const c=de(d.l,d.id),r=d.l==='columnas'?cols(c.tab):cars(c.tab);if(r.length<2)return avisar('Tiene que quedar al menos uno.');hacer(()=>archCon(d.l,c),'Archivado con sus tarjetas')},
+ masFila(d){const t=tb(),a=d.l==='columnas'?cols(t.id):cars(t.id),n={id:id(),tab:t.id,nombre:d.l==='columnas'?'Columna nueva':'Carril nuevo',pos:(a.at(-1)?.pos||0)+1,arch:null,...(d.l==='columnas'?{wip:0,hecho:false}:{})};hacer(()=>S[d.l].push(n));const i=document.getElementById('n-'+n.id);i.focus();i.select()},
+ subir:d=>cambiar(d,-1),bajar:d=>cambiar(d,1),
+ masEt(){const n={id:id(),tab:U.tab,nombre:'Etiqueta nueva',color:COL[S.etiquetas.length%8]};hacer(()=>S.etiquetas.push(n));const i=document.getElementById('n-'+n.id);i.focus();i.select()},
+ sinEt:d=>hacer(()=>{S.etiquetas=S.etiquetas.filter(x=>x.id!==d.id);S.tarjetas.forEach(c=>c.etiq=c.etiq.filter(x=>x!==d.id))},'Etiqueta quitada'),
+ archTab(d){hacer(()=>{de('tableros',d.id).arch=dia();U.tab=S.tableros.find(t=>!t.arch)?.id||null;U.vista=U.tab?'tablero':'mio'},'Tablero archivado')},
+ tabArch(){abrir(`<div class="dc"><header><h2>Tableros archivados</h2>${cx}</header><div class="lis">${S.tableros.filter(t=>t.arch).map(t=>`<div class="reg"><span class="esp">${e(t.nombre)}</span><button class="b s" data-a="resTab" data-id="${t.id}">Restaurar</button></div>`).join('')}</div></div>`,true)},
+ resTab(d){dlg.close();hacer(()=>{de('tableros',d.id).arch=null;U.tab=d.id;U.vista='tablero'},'Tablero restaurado')},
+ nuevoTab(d){forma('Nuevo tablero',`<label>Nombre<input id="b1" name="nombre" required autofocus autocomplete="off"></label><label>Tipo<select id="b2" name="tipo">${op('s','Con sprints')}${op('k','Kanban simple, sin sprints')}</select></label><label>Carriles, separados por coma<input id="b3" name="cars" placeholder="General"></label>`,'Crear tablero',v=>{if(!v.nombre.trim())return false;const c=v.cars.split(',').map(x=>x.trim()).filter(Boolean);hacer(()=>{const t=crearTablero(S,{nombre:v.nombre.trim(),equipo:d.id,sprints:v.tipo==='s',cars:c.length?c:null});ev(t.id,'creó el tablero');U.tab=t.id;U.vista=t.sprints?'plan':'tablero';U.q=U.per=''},'Tablero creado')})},
+ nuevoEq(){forma('Nuevo equipo','<label>Nombre<input id="q1" name="nombre" required maxlength="80" autofocus autocomplete="off"></label>','Crear equipo',v=>{const n=v.nombre.trim();if(!n)return false;const q=id();if(nube)remoto('equipo_crear',{p_id:q,p_nombre:n},()=>X.equipo({id:q}));else{S.equipos.push({id:q,nombre:n,miembros:[{p:S.yo,rol:'admin'}]});guardar();pintar();setTimeout(()=>X.equipo({id:q}))}})},
+ equipo(d){const q=de('equipos',d.id);if(!q)return;const ad=!nube||miRol(q.id)==='admin',G=S.personas.filter(p=>p.equipo===q.id&&!p.arch),M=q.miembros.map(m=>de('personas',m.p)).filter(Boolean),R={admin:'Administra',miembro:'Edita',ver:'Sólo mira'};
+  abrir(`<div class="dc" data-eq="${q.id}"><header><h2>Equipo ${e(q.nombre)}</h2>${cx}</header>${ad?`<label>Nombre<input id="eqn" data-eqn maxlength="80" value="${e(q.nombre)}"></label>`:''}<div class="lis">${q.miembros.map(m=>{const p=de('personas',m.p);return`<div class="reg">${av(p)}<span class="esp">${e(p.nombre)}</span>${ad&&p.id!==S.yo?`<select data-rol="${p.id}" style="width:auto" aria-label="Permiso de ${e(p.nombre)}">${Object.entries(R).map(([k,n])=>op(k,n,m.rol)).join('')}</select><button class="ic" data-a="sinMi" data-id="${p.id}" aria-label="Quitar a ${e(p.nombre)}">✕</button>`:`<span class="nota">${R[m.rol]}</span>`}</div>`}).join('')}
+  ${G.map(p=>`<div class="reg">${av(p)}<span class="esp">${e(p.nombre)} <span class="nota">sin cuenta</span></span><select data-es="${p.id}" style="width:auto" aria-label="Quién es ${e(p.nombre)}">${op('','Es…','')}${M.map(x=>op(x.id,x.nombre)).join('')}</select><button class="ic" data-a="sinGen" data-id="${p.id}" aria-label="Quitar a ${e(p.nombre)}">✕</button></div>`).join('')}</div>
+  ${nube&&ad?`<div class="fila"><select id="invr" style="width:auto" aria-label="Permiso del invitado">${op('miembro','Puede editar')}${op('ver','Sólo mira')}</select><button class="b p" data-a="invitar" data-id="${q.id}">Crear enlace para invitar</button></div><div id="inv"></div>`:''}
+  <form data-f="miembro" class="fila"><input id="eqm" class="esp" style="width:auto" maxlength="60" placeholder="Persona sin cuenta, para asignarle tareas" aria-label="Nombre de la persona sin cuenta" required><button class="b">Sumar</button></form>
+  ${nube?`<div><button class="lk" data-a="salirEq" data-id="${q.id}">Salir de este equipo</button></div>`:'<p class="nota">Para invitar gente de verdad hace falta entrar con una cuenta.</p>'}</div>`,true)},
+ async invitar(d){const rol=$('#invr').value;try{const c=await Nube.rpc('invitar',{p_equipo:d.id,p_rol:rol});$('#inv').innerHTML=`<label>Mandale este enlace. Vale 14 días y reemplaza al anterior.<input id="invl" readonly value="${e(location.href.split('#')[0]+'#unirse='+c)}"></label><button class="b s" style="margin-top:8px" data-a="copiar">Copiar</button>`;$('#invl').select()}catch(x){avisar(claro(x))}},
+ async copiar(){try{await navigator.clipboard.writeText($('#invl').value);avisar('Enlace copiado')}catch{$('#invl').select()}},
+ sinMi(d){const q=$('[data-eq]',dlg).dataset.eq;if(nube)return remoto('miembro',{p_equipo:q,p_persona:d.id,p_rol:null},()=>X.equipo({id:q}));const x=de('equipos',q);x.miembros=x.miembros.filter(m=>m.p!==d.id);guardar();pintar();X.equipo({id:q})},
+ sinGen(d){const q=$('[data-eq]',dlg).dataset.eq;hacer(()=>{de('personas',d.id).arch=dia()});X.equipo({id:q})},
+ salirEq(d){forma('Salir del equipo','<p>Dejás de ver sus tableros. Para volver, alguien te tiene que invitar.</p>','Salir del equipo',()=>{remoto('miembro',{p_equipo:d.id,p_persona:S.yo,p_rol:null})})},
+ cuenta(){const p=de('personas',S.yo)||{nombre:'',color:COL[0]};forma('Mi cuenta',`<p class="nota">${e(Nube.sesion.email)}</p><label>Nombre<input id="m1" name="nombre" required maxlength="60" value="${e(p.nombre)}"></label><label>Color<input id="m2" name="color" type="color" value="${e(p.color)}" style="padding:3px"></label><div class="fila"><button class="b s" type="button" data-a="salir">Cerrar sesión</button><button class="lk" type="button" data-a="borrarCta">Borrar mi cuenta</button><a class="nota" href="privacidad.html">Privacidad</a></div>`,'Guardar',v=>{if(!v.nombre.trim())return false;remoto('perfil',{p_nombre:v.nombre,p_color:v.color})})},
+ async salir(){if(cola.length){await sincro();if(cola.length)return avisar('Hay cambios sin mandar. Esperá a tener conexión.')}dlg.close();await Nube.salir();poner('tempo-nube',null);U.alta=false;cargar();U.alta=false;pintar()},
+ borrarCta(){forma('Borrar mi cuenta','<p>Se borra tu cuenta y no se puede deshacer. Los equipos donde estás solo se borran con sus tableros. Los demás siguen con el resto de la gente.</p><label>Escribí BORRAR para confirmar<input id="z9" name="ok" autocomplete="off" required></label>','Borrar mi cuenta',v=>{if(v.ok.trim().toUpperCase()!=='BORRAR')return false;(async()=>{try{await Nube.rpc('borrar_cuenta',{});Nube.olvidar();poner('tempo-nube',null);cargar();pintar();avisar('Cuenta borrada')}catch(x){avisar(claro(x))}})()})},
+ otraForma(){U.alta=U.alta===false;pintar()},probar(){poner('tempo-prueba',1);cargar();pintar()},aEntrar(){poner('tempo-prueba',null);prueba=false;pintar()},
+ nuevoSp(){const t=tb(),l=S.sprints.filter(s=>s.tab===t.id),u=l.map(s=>s.fin).sort().at(-1),h=dia(),ini=u&&u>=h?mas(u,1):h;forma('Nuevo sprint',camSp({nombre:'Sprint '+(l.length+1),meta:'',ini,fin:mas(ini,+t.dur-1),cap:l.at(-1)?.cap}),'Crear sprint',v=>okSp(v)&&hacer(()=>{S.sprints.push({id:id(),tab:t.id,nombre:v.nombre,meta:v.meta,ini:v.ini,fin:v.fin,cap:+v.cap||0,estado:'plan',resumen:null});ev(t.id,'creó '+v.nombre)},'Sprint creado'))},
+ editSp(d){const s=de('sprints',d.id);forma('Ajustar '+s.nombre,camSp(s),'Guardar',v=>okSp(v)&&hacer(()=>{const m=v.ini!==s.ini||v.fin!==s.fin;Object.assign(s,{...v,cap:+v.cap||0});ev(s.tab,`ajustó ${s.nombre}${m?`: del ${corta(s.ini)} al ${corta(s.fin)}`:''}`)},'Sprint ajustado'))},
+ arrancar(d){const s=de('sprints',d.id),n=tars(s.tab).filter(c=>c.sprint===s.id);if(!n.length)return avisar('Primero pasá alguna tarjeta a este sprint.');hacer(()=>{const l=dif(s.ini,s.fin);if(s.ini!==dia()){s.ini=dia();s.fin=mas(s.ini,l)}s.estado='activo';U.vista='tablero';U.alcance='sprint';ev(s.tab,'arrancó '+s.nombre)},'Sprint en marcha desde hoy')},
+ cerrarSp(d){const s=de('sprints',d.id),T=tars(s.tab).filter(c=>c.sprint===s.id),f=T.filter(c=>!c.hechoEn),P=plan(s.tab);forma('Cerrar '+s.nombre,`<p>${pts(T)-pts(f)} de ${pts(T)} puntos hechos. ${f.length?pl(f.length,'tarjeta quedó sin terminar','tarjetas quedaron sin terminar')+'.':'Se terminó todo.'}</p>${f.length?`<label>Lo que quedó va a<select id="z1" name="dest">${P.map(x=>op(x.id,x.nombre)).join('')}${op('','Backlog')}</select></label>`:''}<label>Qué funcionó<textarea id="z2" name="bien" style="min-height:56px"></textarea></label><label>Qué mejorar<textarea id="z3" name="mejor" style="min-height:56px"></textarea></label><label>Acciones, una por renglón<textarea id="z4" name="acc" style="min-height:56px" placeholder="Cada una pasa a ser una tarjeta del backlog"></textarea></label>`,'Cerrar sprint',v=>hacer(()=>{s.resumen={comp:pts(T),hecho:pts(T)-pts(f),bien:v.bien.trim(),mejor:v.mejor.trim()};s.estado='cerrado';f.forEach(c=>c.sprint=v.dest||null);const t=de('tableros',s.tab);v.acc.split('\n').map(x=>x.trim()).filter(Boolean).forEach(a=>tarjeta(S,t,{titulo:a,col:cols(t.id)[0].id,car:cars(t.id)[0].id}));ev(s.tab,`cerró ${s.nombre} con ${s.resumen.hecho} de ${s.resumen.comp} puntos`);U.vista='metricas'},'Sprint cerrado'))},
+ trello(){forma('Traer un tablero de Trello',`<p>En Trello, abrí el tablero y entrá a Menú, Imprimir, exportar y compartir, Exportar como JSON. Después subí ese archivo o pegá el texto.</p><label>Archivo<input id="r1" type="file" accept=".json,application/json"></label><label>O pegar el texto<textarea id="r2" name="txt"></textarea></label><label>Equipo<select id="r3" name="eq">${S.equipos.filter(q=>miRol(q.id)!=='ver').map(q=>op(q.id,q.nombre)).join('')}</select></label><p id="r4" class="alt" role="alert"></p>`,'Traer',v=>{(async()=>{try{const a=$('#r1').files[0],j=JSON.parse(a?await a.text():v.txt),n=(()=>{let n;return hacer(()=>{n=deTrello(j,v.eq)})===false?null:n})();dlg.close();if(n!=null)avisar(pl(n,'tarjeta traída','tarjetas traídas'),true)}catch{const r=$('#r4');if(r)r.textContent='No pude leerlo. Tiene que ser el JSON que exporta Trello, completo.'}})();return false})}
+};
+function cambiar(d,n){const c=de(d.l,d.id),a=d.l==='columnas'?cols(c.tab):cars(c.tab),o=a[a.indexOf(c)+n];if(o)hacer(()=>{[c.pos,o.pos]=[o.pos,c.pos]})}
+
+/* ---------- eventos ---------- */
+let trag=false;
+document.addEventListener('click',x=>{if(trag){trag=false;x.preventDefault();return}const n=$('#nav');if(n?.classList.contains('ab')&&!x.target.closest('#nav,.menu')){n.classList.remove('ab');return}const b=x.target.closest('[data-a]');if(b)X[b.dataset.a](b.dataset);else if(x.target===dlg)dlg.close()});
+dlg.addEventListener('close',()=>{const f=alCerrar;alCerrar=null;f?.()});
+document.addEventListener('change',x=>{const i=x.target,d=i.dataset;
+  if(d.tc)return campo(d.tc,i.value);
+  if(d.ck)return enFicha(c=>{c.check.find(k=>k.id===d.ck).h=i.checked});
+  if(d.rol){const q=i.closest('[data-eq]').dataset.eq;if(nube)return remoto('miembro',{p_equipo:q,p_persona:d.rol,p_rol:i.value},()=>X.equipo({id:q}));de('equipos',q).miembros.find(m=>m.p===d.rol).rol=i.value;return guardar()}
+  if(d.es){const q=i.closest('[data-eq]').dataset.eq;if(!i.value)return;hacer(()=>{S.tarjetas.forEach(c=>{if(c.asig.includes(d.es))c.asig=[...new Set(c.asig.map(x=>x===d.es?i.value:x))]});de('personas',d.es).arch=dia()},'Listo');return X.equipo({id:q})}
+  if('eqn'in d){const v=i.value.trim();const q=i.closest('[data-eq]').dataset.eq;if(!v)return;if(nube)return remoto('equipo_nombre',{p_equipo:q,p_nombre:v});de('equipos',q).nombre=v;guardar();return pintar()}
+  if(['per','carril','alcance'].includes(i.id)){U[i.id]=i.value;guardar();return pintar()}
+  if(d.c){const o=de(d.l,d.id),v=i.type==='checkbox'?i.checked:d.c==='wip'?Math.max(0,+i.value||0):d.c==='dur'?+i.value:i.value;if(d.c==='nombre'&&!v.trim())return pintar();
+    hacer(()=>{o[d.c]=v;if(d.c==='hecho')S.tarjetas.forEach(c=>{if(c.col===o.id)c.hechoEn=v?c.hechoEn||dia():null});if(o.tab||d.l==='tableros')ev(o.tab||o.id,'cambió los ajustes de '+o.nombre)})}});
+document.addEventListener('input',x=>{if(x.target.id==='q'){U.q=x.target.value;guardar();pintar()}});
+document.addEventListener('submit',x=>{const f=x.target.dataset.f;if(!f)return;x.preventDefault();if(['alta','entrar','perfil'].includes(f))return;const i=$('input',x.target),v=i.value.trim();if(!v)return;
+  if(f==='ck')enFicha(c=>c.check.push({id:id(),t:v,h:false}),'f-ck');
+  if(f==='com')enFicha(c=>{c.com.push({id:id(),p:S.yo,f:Date.now(),t:v});ev(c.tab,`comentó en «${c.titulo}»`,c.id)},'f-com');
+  if(f==='miembro'){const q=x.target.closest('[data-eq]').dataset.eq;hacer(()=>S.personas.push({id:id(),nombre:v,color:COL[S.personas.length%8],equipo:q}));X.equipo({id:q});$('#eqm').focus()}});
+document.addEventListener('submit',async x=>{const f=x.target.dataset.f;if(!['alta','entrar','perfil'].includes(f))return;const b=$('.b.p',x.target),d=Object.fromEntries(new FormData(x.target));if(b.disabled)return;b.disabled=true;$('#a4').textContent='';
+  try{if(f==='alta')await Nube.crear(d.email.trim(),d.clave);if(f==='entrar')await Nube.entrar(d.email.trim(),d.clave);if(f!=='entrar')await Nube.rpc('perfil',{p_nombre:d.nombre,...(f==='alta'&&{p_color:COL[Math.floor(Math.random()*8)]})});
+    if(f!=='perfil'){lista=false;cargar()}sinPerfil=false;pintar();await llegar();pintar()}catch(y){if(Nube.sesion&&f==='alta'){cargar();sinPerfil=true;pintar()}const z=$('#a4');if(z)z.textContent=claro(y)}finally{b.disabled=false}});
+document.addEventListener('keydown',x=>{if((x.ctrlKey||x.metaKey)&&x.key==='z'&&!x.shiftKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){x.preventDefault();deshacer()}});
+
+/* arrastre: mouse directo, dedo con toque largo */
+let D=null;
+document.addEventListener('pointerdown',x=>{trag=false;const el=x.target.closest('.t');if(!el||x.button||D||!el.closest('[data-col],[data-sprint]'))return;D={el,id:el.dataset.t,x:x.clientX,y:x.clientY,pid:x.pointerId,on:false};if(x.pointerType!=='mouse')D.tm=setTimeout(()=>D&&levantar(),280)});
+function levantar(){const r=D.el.getBoundingClientRect();D.on=true;D.dx=D.x-r.left;D.dy=D.y-r.top;D.g=D.el.cloneNode(true);D.g.classList.add('fa');D.g.style.width=r.width+'px';document.body.append(D.g);D.el.classList.add('va');navigator.vibrate?.(15);seguir();D.iv=setInterval(orilla,16)}
+function seguir(){D.g.style.left=D.x-D.dx+'px';D.g.style.top=D.y-D.dy+'px';const c=document.elementFromPoint(D.x,D.y)?.closest('.cel[data-col],.cel[data-sprint]');if(c!==D.c){D.c?.classList.remove('on');c?.classList.add('on');D.c=c}
+  if(c){const o=$$('.t',c).filter(t=>t!==D.el).find(t=>{const r=t.getBoundingClientRect();return D.y<r.top+r.height/2});c.insertBefore(D.el,o||$('.add',c))}}
+function orilla(){const s=$('#scr');if(!s||!D?.on)return;const r=s.getBoundingClientRect(),b=48;let dx=0,dy=0;if(D.x>r.right-b)dx=10;else if(D.x<r.left+b)dx=-10;if(D.y>r.bottom-b)dy=10;else if(D.y<r.top+b)dy=-10;if(dx||dy){s.scrollBy(dx,dy);seguir()}}
+function limpiar(){if(!D)return;clearTimeout(D.tm);clearInterval(D.iv);D.g?.remove();D=null}
+document.addEventListener('pointermove',x=>{if(!D||x.pointerId!==D.pid)return;const m=Math.hypot(x.clientX-D.x,x.clientY-D.y);if(!D.on){if(x.pointerType==='mouse'){if(m>5)levantar();else return}else{if(m>8)limpiar();return}}D.x=x.clientX;D.y=x.clientY;seguir()});
+document.addEventListener('touchmove',x=>{if(D?.on)x.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',x=>{if(D)x.preventDefault()});
+document.addEventListener('pointercancel',()=>{const s=D?.on;limpiar();if(s)pintar()});
+document.addEventListener('pointerup',x=>{if(!D||x.pointerId!==D.pid)return;if(!D.on)return limpiar();trag=true;setTimeout(()=>trag=false,60);const z=D.c,c=de('tarjetas',D.id),l=z?$$('.t',z).map(t=>t.dataset.t):[],i=l.indexOf(c.id);limpiar();if(!z||i<0)return pintar();
+  const p=de('tarjetas',l[i-1])?.pos,n=de('tarjetas',l[i+1])?.pos,t=tb();
+  hacer(()=>{c.pos=p==null?(n==null?c.pos:n-1):n==null?p+1:(p+n)/2;if(z.dataset.col){mover(c,z.dataset.col);const f=filas(t).find(f=>f.id===z.dataset.fila);if(f&&!f.es(c)){f.pone(c);ev(t.id,`pasó «${c.titulo}» a ${f.nombre}`,c.id)}}else aSprint(c,z.dataset.sprint)},'Tarjeta movida')});
+const obs=new ResizeObserver(dibBD);obs.observe($('#app'));
+{const inv=/^#unirse=([a-f0-9]{32})$/.exec(location.hash);if(inv){poner('tempo-inv',inv[1]);history.replaceState(null,'',location.pathname)}}
+cargar();pintar();if(nube)llegar();
+setInterval(()=>{if(nube&&!document.hidden)sincro();if(pendiente)repintar()},window.TEMPO_CADA||10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sincro()});addEventListener('online',()=>sincro());addEventListener('hashchange',()=>{if(/^#unirse=/.test(location.hash))location.reload()})}

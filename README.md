@@ -1,0 +1,21 @@
+# Tempo
+
+Tableros con carriles, equipos y sprints. Web sin paso de compilación; después, apps de iPhone y Android con el mismo código.
+
+- `apps/web/`: la app. `app.js` (tableros, sprints, Trello, sincronización) y `nube.js` (sesión y llamadas a Supabase).
+- `supabase/tempo.sql`: tablas `tempo_` y funciones. Nadie lee ni escribe las tablas directo: todo pasa por las funciones, que miran el rol.
+- `pruebas/`: `local.mjs` (sin cuenta) y `nube.mjs` (cuentas, permisos, dos personas a la vez, sin conexión).
+
+## Cómo se sincroniza
+Cada cambio manda sólo los campos que tocó, así dos personas pueden editar la misma tarjeta. Cada 10 segundos la app pide lo nuevo de sus equipos. Sin conexión, los cambios esperan en el navegador. Si dos personas cambian el mismo campo, queda el último.
+
+## Probar
+Hace falta Postgres, Playwright y el paquete `pg`. Con una base vacía en el puerto 5544:
+
+    psql -h 127.0.0.1 -p 5544 -U postgres -f pruebas/base.sql -f supabase/tempo.sql
+    node pruebas/servidor.mjs      # nunca usa el Supabase real
+    node pruebas/local.mjs
+    node pruebas/nube.mjs
+
+## Mudar a un Supabase propio
+Correr `supabase/tempo.sql` allá (quitando la mirada a `uku_` en `tempo_borrar_cuenta`), copiar `auth.users` y las tablas `tempo_`, y cambiar `URL_BASE` y `CLAVE` en `apps/web/nube.js`.
