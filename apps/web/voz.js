@@ -17,8 +17,29 @@ const Voz=(()=>{
   const lugar=c=>y=>{const d=y.replace(/^(la |el )?(columna|estado|lista|carril) (de )?/,'');if(/^(el |al )?(backlog|pendientes del backlog)$/.test(d))return{o:{tipo:'sprint',cual:'backlog'},v:1.1};if(/^(el |al )?(proximo|siguiente) sprint$/.test(d))return{o:{tipo:'sprint',cual:'proximo'},v:1.1};if(/^(el |al |este )?sprint( actual| activo)?$/.test(d))return{o:{tipo:'sprint',cual:'activo'},v:1.1};
     const b=[['columna',c.columnas],['sprint',c.sprints],['carril',c.carriles]].map(([tipo,l],i)=>({tipo,...buscar(d,l),i})).filter(x=>x.l.length).sort((p,q)=>q.v-p.v||p.i-q.i)[0];return b&&b.v>=.6?{o:{tipo:b.tipo,nombre:b.l[0].nombre},v:b.v}:null};
   const tar=(t,x,r)=>t.l.length===1?{...r,tarjeta:t.l[0].id}:t.l.length?{...r,opciones:t.l.map(o=>o.id)}:{falta:'tarjeta',dicho:x};
-  const PONER='(?:pone|poner|pon|ponele|ponle|lleva|llevar|subi|subir|sube|baja|bajar|marca|marcar|deja|dejar|actualiza|actualizar)',MOVER='(?:move|mover|mueve|movela|muevela|pasa|pasar|pasala|lleva|llevar|manda|mandar|pone|poner|pon|arrastra)';
-  function entender(texto,c){
+  const PONER='(?:pongas|poneme|pone|poner|pon|ponele|ponle|lleva|llevar|subi|subir|sube|baja|bajar|marca|marcar|deja|dejar|actualiza|actualizar)',MOVER='(?:move|mover|moveme|muevas|mueva|pases|pasame|lleves|llevame|mandes|mueve|movela|muevela|pasa|pasar|pasala|lleva|llevar|manda|mandar|pone|poner|pon|arrastra)';
+  // Quita tildes sin mover posiciones, para recortar el título tal como se dijo.
+  const chato=s=>[...s].map(x=>x.normalize('NFD')[0].toLowerCase()).join('');
+  const COSA='(?:tarjeta|tarea|pedido|ticket|pendiente|ficha)s?',CUANTAS='(?:una|un|otra|otro|unas|unos|otras|otros|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\\d{1,2})';
+  const CREAR=new RegExp(`^(?:(?:esto|quiero|quisiera|queria|necesito|necesitamos|podes|podrias|puedes|me|nos|ahora|bueno|entonces|tambien|despues|y|por favor|che|tempo|hola|ok|dale|a ver|a|que|vamos|hay)[ ,]+)*(?:(?!cree )(?:cre|gener|agreg|arm|anot|sum|carg|registr)[a-z]*|hace[a-z]*|haga[a-z]*|nuevas?|necesito|quiero)(?: me| nos)?((?: (?:${CUANTAS}|nuevas?|las|estas|siguientes))*) ${COSA}\\b(?:[ ,]+(?:digo |o sea )?${CUANTAS} ${COSA}\\b)*(?: nuevas?)?`),PONGO=new RegExp(`^(?:pone|poner|poneme|pon|mete|meter|meteme)(?: me)?( ${CUANTAS})(?: nuevas?)? ${COSA}\\b`);
+  const ORDEN='(?:primer[ao]?|segund[ao]|tercer[ao]?|cuart[ao]|quint[ao]|sext[ao]|ultim[ao]|otr[ao])';
+  const RELLENO=/^(?:[\s,.:;«»"]+|(?:que (?:sea|diga|dice|se llame|es|va a ser)|sea|seria|es|en|para|de|sobre|llamad[ao]s?|titulad[ao]s?|que se llame[n]?|con (?:el )?titulo)(?=[\s,:]))/;
+  function una(txt,c){let t=txt,m;while(m=RELLENO.exec(chato(t)))t=t.slice(m[0].length);t=t.replace(/[\s,.;:»"]+$/,'');let destino=null;const pal=t.split(/\s+/);
+    for(let i=pal.length-2;i>0;i--)if(/^(en|a|al)$/i.test(pal[i])){const l=lugar(c)(plano(pal.slice(i+1).join(' ')));if(l&&l.v>=.8){destino=l.o;t=pal.slice(0,i).join(' ');break}}
+    return t?{titulo:t[0].toUpperCase()+t.slice(1),destino}:null}
+  function crear(crudo,c){const q=chato(crudo);let m=/^(?:anotame|anota|recordame|recordarme|acordate de|agendame)\s+(?!una? |dos |tres )/.exec(q);
+    if(m){const u=una(crudo.slice(m[0].length).replace(/^que\s+/i,''),c);return u&&{que:'crear',l:[u]}}
+    m=CREAR.exec(q)||PONGO.exec(q);if(!m)return null;
+    const cab=m[0],resto=crudo.slice(cab.length),nn=[...cifras(cab).matchAll(/\b\d{1,2}\b/g)].map(x=>+x[0]).filter(x=>x>1).at(-1)||0,muchas=nn>1||/(tarjetas|tareas|pedidos|tickets|pendientes|fichas)\b/.test(cab);
+    const g=new RegExp(`(?:^|[\\s,.;:]+)(?:(?:y|e|despues|luego|tambien|ademas)[\\s,]+)*(?:(?:la|el|una|un) )?(?:${ORDEN}(?: ${COSA})?(?=[\\s,:]+(?:que|en|para|de|es|sea|seria|con|llamad|titulad|[a-z]+[aei]r(?:me|nos|le|les|lo|la)?\\b)|[,:])|una?(?: ${COSA})?(?=[ ,]+(?:que (?:sea|diga|se llame|es)|para|de|llamad|titulad|es)\\b))`,'g');
+    const r=chato(resto),cortes=[...r.matchAll(g)].filter(x=>x[0].trim());
+    if(!muchas&&!cortes.length){const u=una(resto,c);return u?{que:'crear',l:[u]}:{falta:'seguir'}}
+    let p;if(cortes.length){p=[resto.slice(0,cortes[0].index),...cortes.map((x,i)=>resto.slice(x.index+x[0].length,cortes[i+1]?.index))]}
+    else{p=resto.split(/\s*[,;.]\s*(?:y\s+)?/);if(p.filter(x=>x.trim()).length<(nn||2))p=resto.split(/\s*[,;.]\s*(?:y\s+)?|\s+y\s+/i)}
+    const l=p.map(x=>una(x,c)).filter(Boolean);if(!l.length||nn&&l.length<nn)return{falta:'seguir'};if(nn&&l.length>nn&&!cortes.length)return{falta:'partir'};return{que:'crear',l}}
+  function entender(texto,c){const d=chato(texto.trim()),m=/^(?:(?:quiero|quisiera|queria|necesito|podes|podrias|puedes|me|nos|ahora|bueno|entonces|tambien|despues|esto|y)(?: que)?[ ,]+)+/.exec(d);
+    const a=interpretar(texto,c);if(a&&!a.falta||!m)return a;const b=interpretar(texto.trim().slice(m[0].length),c);return b&&b.que!=='hecha'?b:a}
+  function interpretar(texto,c){
     const crudo=String(texto).trim(),n=cifras(plano(crudo)).replace(/^(che|hola|ok|okey|bueno|dale|a ver|tempo|eh|por favor)\s+/g,'').replace(/^(che|tempo|por favor)\s+/,'').replace(/\s+por favor$/,'').replace(/^(move|mover|pasa|pone|pon|lleva|manda|abri|archiva|marca|asigna|deja|subi|baja)(?:l[ao]|r[l][ao])\b/,'$1 esta');let m;
     if(!n)return null;
     if(c.eligiendo){const k=/^(?:la |el )?(?:numero |opcion )?(primera|primero|1|segunda|segundo|2|tercera|tercero|3|cuarta|cuarto|4|ultima)$/.exec(n);if(k){const i={primera:0,primero:0,1:0,segunda:1,segundo:1,2:1,tercera:2,tercero:2,3:2,cuarta:3,cuarto:3,4:3,ultima:c.eligiendo-1}[k[1]];return i<c.eligiendo?{que:'elegir',i}:null}if(/^(ninguna|cancela|cancelar|no|nada)$/.test(n))return{que:'elegir',i:-1}}
@@ -29,9 +50,7 @@ const Voz=(()=>{
     if(m=/^(?:abri|abrir|abre|anda|ir|ve|mostra|mostrame|mostrar|muestra|vamos|volve) (?:a |al |el |la |las |los )*(tablero|backlog|sprints|metricas|actividad|archivo|ajustes|mi trabajo)$/.exec(n))return{que:'vista',v:{sprints:'plan',backlog:'plan','mi trabajo':'mio'}[m[1]]||m[1]};
     if(m=/^(?:abri|abrir|abre|anda|ir|mostra|mostrame|muestra) (?:a |al |el )*tablero (?:de )?(.+)$/.exec(n)){const b=buscar(m[1],c.tableros);if(b.l.length)return{que:'tablero',id:b.l[0].id}}
     if(/^(cerra|cerrar|cierra)( la| esta)?( tarjeta| ventana)?$/.test(n))return{que:'cerrar'};
-    if(m=/^(?:crea|crear|creame|agrega|agregar|agregame|nueva|suma|sumar|sumame|anota|anotar|anotame|hace|haceme|hacer|carga|cargar)(?: una)?(?: nueva)?(?: tarjeta| tarea)(?: nueva)?(?: que diga| que dice| llamada| que se llame| con titulo| con el titulo| para)?\s+(.+)$/.exec(n)){
-      let k=m[1].split(' ').length,destino=null;const pal=m[1].split(' ');for(let i=pal.length-2;i>0;i--)if(/^(en|a|al)$/.test(pal[i])){const l=lugar(c)(pal.slice(i+1).join(' '));if(l&&l.v>=.8){destino=l.o;k=i;break}}
-      const T=crudo.replace(/[.\s]+$/,'').split(/\s+/),pt=plano(crudo).split(' ').length;const tit=T.length===pt?T.slice(T.length-pal.length,T.length-pal.length+k):pal.slice(0,k),s=tit.join(' ').replace(/^["«:,\s]+|["»:,\s]+$/g,'');return s?{que:'crear',titulo:s[0].toUpperCase()+s.slice(1),destino}:null}
+    const nueva=crear(crudo,c);if(nueva)return nueva;
     if((m=/^(?:comenta|comentar|comentale|agrega un comentario|deja un comentario|escribi)(?: en| a)? (.+?) (?:que|diciendo que|diciendo|que diga) (.+)$/.exec(n))){const q=crudo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').lastIndexOf(m[2].split(' ')[0]),w=crudo.trim().split(/\s+/),k=m[2].split(' ').length,t=q>=0&&k<=w.length?w.slice(-k).join(' '):m[2];return tar(cual(m[1],c),m[1],{que:'comentar',texto:t[0].toUpperCase()+t.slice(1)})}
     if(m=/^(?:prioridad (alta|media|baja) (?:a|para|en) (.+))$/.exec(n))return tar(cual(m[2],c),m[2],{que:'prioridad',v:m[1]});
     if(m=new RegExp(`^${PONER} (?:la prioridad de )?(.*?) ?(?:en|con|a|como)? prioridad (alta|media|baja)$`).exec(n))return tar(cual(m[1],c),m[1],{que:'prioridad',v:m[2]});

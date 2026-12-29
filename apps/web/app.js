@@ -348,8 +348,12 @@ function decir(m,o={}){cartel({re:m,...o});if(!vz.on||o.mudo||!window.speechSynt
   if(!u.voice&&v.length)return;let k=false;const fin=()=>{if(k||vz.voz!==u)return;k=true;vz.dice=false;oir()};vz.voz=u;vz.dice=true;frenar();u.onend=u.onerror=fin;setTimeout(fin,1500+u.text.length*90);speechSynthesis.cancel();speechSynthesis.speak(u)}
 function entorno(todo){const t=tb(),T=todo||U.vista==='mio'||!t?S.tableros.filter(x=>!x.arch):[t],u=(f)=>[...new Map(T.flatMap(f).map(x=>[x.nombre,x])).values()],a=de('tarjetas',abierta)||de('tarjetas',vz.ult);
   return{yo:S.yo,actual:a&&!a.arch?{id:a.id,nombre:a.titulo}:null,eligiendo:vz.ops?.ids.length||0,tarjetas:T.flatMap(x=>tars(x.id)).filter(c=>!cerrada(c)).map(c=>({id:c.id,nombre:c.titulo})),columnas:u(x=>cols(x.id)),carriles:u(x=>cars(x.id)),sprints:u(x=>S.sprints.filter(s=>s.tab===x.id&&s.estado!=='cerrado')),personas:u(x=>gente(x)),tableros:S.tableros.filter(x=>!x.arch)}}
-function pedido(l){if(!vz.on)return;let r=null,f=null,dicho=l[0].trim();for(const todo of[false,true]){const c=entorno(todo);for(const x of l){const q=Voz.entender(x,c);if(q&&!q.falta){r=q;dicho=x.trim();break}f??=q}if(r)break}
-  cartel({oi:'«'+dicho+'»'});r??=f;if(!r)return cartel({re:'No entendí. Decí «ayuda» para ver ejemplos.'});
+function pedido(l){if(!vz.on)return;let r=null,f=null,dicho=l[0].trim();
+  // Una pausa al hablar corta el pedido en dos: si lo anterior quedó por la mitad, se prueba todo junto.
+  const md=vz.medio&&Date.now()-vz.medio.f<15000?vz.medio:null;vz.medio=null;if(md){const j=l.map(x=>md.t+' '+x.trim());l=md.sigue?[...j,...l]:[...l,...j]}
+  for(const todo of[false,true]){const c=entorno(todo);for(const x of l){const q=Voz.entender(x,c);if(q&&!q.falta){r=q;dicho=x.trim();break}f??=q}if(r)break}
+  r??=f;if(r?.falta==='seguir'){vz.medio={t:md&&l[0].startsWith(md.t)?l[0]:dicho,f:Date.now(),sigue:true};return cartel({oi:'«'+vz.medio.t+'»',re:'Te sigo escuchando.'})}
+  cartel({oi:'«'+dicho+'»'});if(!r||r.falta)vz.medio={t:dicho,f:Date.now()};if(r?.falta==='partir')return decir('No sé dónde termina cada tarjeta. Decilo así: una que diga tal cosa, y otra que diga tal otra.');if(!r)return cartel({re:'No entendí. Decí «ayuda» para ver ejemplos.'});
   if(r.que==='elegir')return elegir(r.i);vz.ops=null;
   if(r.falta==='tarjeta')return decir(r.dicho?.trim()?`No encontré ninguna tarjeta que diga «${r.dicho.trim()}».`:'¿Qué tarjeta?');
   if(r.falta)return decir('No encontré esa columna, carril o sprint.');
@@ -372,8 +376,10 @@ const VOZ={
 function cumplir(r){const t=tb();
   if(r.tarjeta){const c=de('tarjetas',r.tarjeta);if(!c)return decir('Esa tarjeta ya no está.');vz.ult=c.id;if(r.que==='abrir'){ficha(c.id);return decir(`Abrí «${c.titulo}».`,{mudo:true})}
     const[m,fn]=VOZ[r.que](c,r);if(!fn)return decir(m);if(hacer(fn)===false)return decir('En este equipo podés mirar, pero no cambiar.');if(dlg.open&&abierta)c.arch?dlg.close():refi(abierta);return decir(m,{des:true})}
-  if(r.que==='crear'){if(!t)return decir('Primero abrí un tablero.');const d=r.destino,n=llano(d?.nombre||''),A=activo(t.id),b=x=>x.find(y=>llano(y.nombre)===n),col=d?.tipo==='columna'&&b(cols(t.id))||cols(t.id)[0],sp=d?.tipo==='sprint'?d.cual==='backlog'?null:d.cual==='proximo'?plan(t.id)[0]:d.cual==='activo'?A:b(S.sprints.filter(s=>s.tab===t.id)):A&&U.alcance==='sprint'?A:null;
-    if(hacer(()=>{const c=tarjeta(S,t,{titulo:r.titulo.slice(0,300),col:col.id,car:(d?.tipo==='carril'&&b(cars(t.id))||cars(t.id)[0]).id,sprint:sp?.id||null,hechoEn:col.hecho?dia():null});c.pos=Math.max(0,...S.tarjetas.map(x=>x.pos))+1;vz.ult=c.id;ev(t.id,`creó «${c.titulo}»`,c.id)})===false)return decir('En este equipo podés mirar, pero no cambiar.');return decir(`Creé «${r.titulo}» en ${col.nombre}${sp?', '+sp.nombre:''}.`,{des:true})}
+  if(r.que==='crear'){if(!t)return decir('Primero abrí un tablero.');const A=activo(t.id),donde=d=>{const n=llano(d?.nombre||''),b=x=>x.find(y=>llano(y.nombre)===n);return{col:d?.tipo==='columna'&&b(cols(t.id))||cols(t.id)[0],car:d?.tipo==='carril'&&b(cars(t.id))||cars(t.id)[0],sp:d?.tipo==='sprint'?d.cual==='backlog'?null:d.cual==='proximo'?plan(t.id)[0]:d.cual==='activo'?A:b(S.sprints.filter(s=>s.tab===t.id)):A&&U.alcance==='sprint'?A:null}};
+    const L=r.l.map(x=>({titulo:x.titulo.slice(0,300),...donde(x.destino)}));
+    if(hacer(()=>{let p=Math.max(0,...S.tarjetas.map(x=>x.pos));for(const x of L){const c=tarjeta(S,t,{titulo:x.titulo,col:x.col.id,car:x.car.id,sprint:x.sp?.id||null,hechoEn:x.col.hecho?dia():null});c.pos=++p;vz.ult=c.id;ev(t.id,`creó «${c.titulo}»`,c.id)}})===false)return decir('En este equipo podés mirar, pero no cambiar.');
+    return decir(L.length>1?`Creé ${L.length} tarjetas: ${L.map(x=>`«${x.titulo}»`).join(' y ')}.`:`Creé «${L[0].titulo}» en ${L[0].col.nombre}${L[0].sp?', '+L[0].sp.nombre:''}.`,{des:true})}
   if(r.que==='deshacer'){if(!hist.length)return decir('No hay nada para deshacer.');deshacer();return decir('Listo, lo deshice.')}
   if(r.que==='apagar')return callar();
   if(r.que==='cerrar'){dlg.close();return cartel({re:'Cerrada.'})}
@@ -381,7 +387,7 @@ function cumplir(r){const t=tb();
   if(r.que==='vista'){dlg.close();if(r.v==='mio')X.mio();else if(!t||!VIS(t).some(v=>v[0]===r.v))return decir('Este tablero no tiene esa vista.');else X.vista({id:r.v});return cartel({re:'Ahí está.'})}
   if(r.que==='buscar'){dlg.close();if(!t)return decir('Primero abrí un tablero.');U.vista='tablero';U.q=r.v;guardar();pintar();return cartel({re:r.v?`Mostrando lo que dice «${r.v}». Para volver, decí «mostrá todo».`:'Mostrando todo.'})}
   if(r.que==='mias'){const l=S.tarjetas.filter(c=>!c.arch&&!c.hechoEn&&c.asig.includes(S.yo)&&!cerrada(c)&&S.tableros.some(x=>x.id===c.tab&&!x.arch));dlg.close();X.mio();return decir(l.length?`Tenés ${pl(l.length,'tarjeta abierta','tarjetas abiertas')}. ${l.slice(0,5).map(c=>c.titulo).join('. ')}.`:'No tenés tarjetas abiertas.')}
-  if(r.que==='ayuda')return cartel({re:'«Mové la propuesta a en curso». «Poné la demo al 60%». «Asigná la propuesta a Ana». «Creá una tarjeta que diga llamar al contador». «Terminé la página de precios». «Pasá la propuesta al próximo sprint». «Comentá en la demo que falta el precio». «Abrí la demo». «Deshacé». «Dejá de escuchar».'})}
+  if(r.que==='ayuda')return cartel({re:'«Mové la propuesta a en curso». «Poné la demo al 60%». «Asigná la propuesta a Ana». «Creá dos tarjetas, una que diga llamar al contador y otra que diga pagar la luz». «Terminé la página de precios». «Pasá la propuesta al próximo sprint». «Comentá en la demo que falta el precio». «Abrí la demo». «Deshacé». «Dejá de escuchar».'})}
 
 /* ---------- eventos ---------- */
 let trag=false;

@@ -17,6 +17,9 @@ const n=(await p.locator('#voz .ops .b').nth(0).textContent()).slice(3);x=await 
 x=await di('creá una tarjeta que diga llamar a Marta en curso');ok('crear',col(x.s,T(x.s,'Llamar a Marta'))==='En curso');
 x=await di('asigná llamar a Marta a Ana');ok('asignar',T(x.s,'Llamar a Marta').asig[0]==='ana');
 x=await di('pasá la propuesta al próximo sprint');ok('sprint',x.s.sprints.find(q=>q.id===T(x.s,'Armar').sprint).nombre==='Sprint 4');
+x=await di('esto generar dos pedidos dos tarjetas una que sea generar la propuesta los primeros flows y la segunda en reunirnos con Carla matraca');ok('dos tarjetas en una frase',T(x.s,'Generar la propuesta')&&T(x.s,'Reunirnos con Carla')&&/2 tarjetas/.test(x.re));await p.screenshot({path:out+'voz5.png'});
+x=await di('deshacé');ok('deshace las dos juntas',!T(x.s,'Generar la propuesta')&&!T(x.s,'Reunirnos con Carla'));
+await di('creá dos tarjetas una que sea comprar cables');x=await di('y la segunda llamar a Pedro');ok('una pausa en el medio no lo corta',T(x.s,'Comprar cables')&&T(x.s,'Llamar a Pedro'));
 const a=JSON.stringify(x.s.tarjetas);x=await di('me parece que mañana llueve');ok('una charla no cambia nada',JSON.stringify(x.s.tarjetas)===a);
 x=await di('cualquier cosa','poné página de precios con prioridad alta');ok('usa la segunda interpretación',T(x.s,'Página de precios').prio==='alta');
 await di('abrí la demo');ok('abre la ficha',await p.locator('#dlg[open] #voz').isVisible());await di('poné esta al 80%');ok('la ficha se actualiza',await p.inputValue('#f-avance')==='80');await p.screenshot({path:out+'voz3.png'});
